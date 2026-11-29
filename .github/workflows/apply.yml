@@ -1,0 +1,43 @@
+name: apply-index-patch
+on:
+  push:
+    paths:
+      - '.github/workflows/apply.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: patch index
+        run: |
+          python3 - <<'PY'
+          p='index.html'
+          s=open(p,encoding='utf-8').read()
+          reps=[
+            ('#CS #大富翁）</title>', '#CS #大富翁 #斗地主）</title>'),
+            ('a.mono-link{color:#9a6b12;text-decoration:underline;font-weight:bold}',
+             'a.mono-link{color:#9a6b12;text-decoration:underline;font-weight:bold}\na.ddz-link{color:#9a6b12;text-decoration:underline;font-weight:bold}'),
+            ('a.mono-link{color:#f0cf8a}', 'a.mono-link{color:#f0cf8a}a.ddz-link{color:#f0cf8a}'),
+            ('#CS #大富翁 会生成链接', '#CS #大富翁 #斗地主 会生成链接'),
+            ('#cs #monopoly make links', '#cs #monopoly #doudizhu make links'),
+            ('、<b>#大富翁</b> 生成链接', '、<b>#大富翁</b>、<b>#斗地主</b> 生成链接'),
+            ('#monopoly to generate', '#monopoly #doudizhu to generate'),
+            ('const monoUrl=`monopoly.html?room=${rid}&name=${nameQ}`;',
+             'const monoUrl=`monopoly.html?room=${rid}&name=${nameQ}`;\n  const ddzUrl=`doudizhu.html`;'),
+            ('class="mono-link" href="${monoUrl}">#大富翁</a>`);',
+             'class="mono-link" href="${monoUrl}">#大富翁</a>`);\n  out=out.replace(/#斗地主|#doudizhu\\b/gi,`<a target="_blank" class="ddz-link" href="${ddzUrl}">#斗地主</a>`);'),
+            ('index · V.T-20261129-2310', 'index · V.T-20261129-2350'),
+          ]
+          for a,b in reps:
+              assert s.count(a)>=1, 'MISSING: '+a[:40]
+              s=s.replace(a,b,1)
+          open(p,'w',encoding='utf-8').write(s)
+          print('patched', len(s))
+          PY
+          git config user.name "LiDingLiang-liangping"
+          git config user.email "1791204370@qq.com"
+          git add -A
+          git commit -m "feat(index): #斗地主 关键词生成 doudizhu.html 链接" || true
+          git push
