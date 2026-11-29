@@ -1,0 +1,109 @@
+diff --git a/VersionRecord.txt b/VersionRecord.txt
+index 152a006..cd53c64 100644
+--- a/VersionRecord.txt
++++ b/VersionRecord.txt
+@@ -8,7 +8,7 @@ chat-main 各界面版本记录
+ 
+ 最后打包：chat-main-20261125-2156.zip（2026-11-25 21:56）
+ 
+-index.html  V.T-20261125-2213  2026-11-25 22:13  #世界入口指向 world_new/index.html
++index.html  V.T-20261129-2240  2026-11-29 22:40  多标签：自发消息本地回显 + 心跳探活 + pagehide 主动断开
+ wolf.html   V.T-20261117-2058  2026-11-17 20:58 
+ go.html     V.T-20261117-2058  2026-11-17 20:58
+ board.html  V.T-20261117-2058  2026-11-17 20:58
+diff --git a/index.html b/index.html
+index 2273380..e7d78e4 100644
+--- a/index.html
++++ b/index.html
+@@ -197,6 +197,7 @@ let lastSig="",lastSigT=0;
+ let netGen=0;                 // 代次：用户手动操作时作废旧循环
+ let pendingClaimHash=null;    // 节奏门禁待发送的 adminClaim
+ let idleMode=false,hostStartAt=0;
++let lastHostMsg=0;   // 最近一次收到主机数据的时间（心跳用）
+ /* 主机端花名册：id -> {name,admin}; joinSeq 记录进房顺序（主机继任用） */
+ let members=new Map(),joinSeq=0,hostOrder=[];
+ /* 客户端镜像 */
+@@ -425,12 +426,29 @@ function sendChatMessage(content){
+   if(isHost){hostReceiveMsg(myId,msgData);}
+   else{
+     const c=connections.get(roomId);
+-    if(c&&c.open)c.send(msgData);
++    if(c&&c.open){
++      c.send(msgData);
++      addMessage(formatTime(new Date()),myName,msgData.text,"msg-self");
++    }
+     else addSystemMsg(LANG==="en"?"❌ Not connected to host":"❌ 未连接主机，发送失败");
+   }
+   msgInput.value="";
+ }
+ 
++/* ============ 心跳：及时发现主机掉线 ============ */
++setInterval(()=>{
++  if(isHost||roomClosed||!roomId)return;
++  const c=connections.get(roomId);
++  if(!c||!c.open){lastHostMsg=0;return;}
++  try{c.send({type:"hb"});}catch(e){}
++  if(lastHostMsg&&Date.now()-lastHostMsg>14000){
++    lastHostMsg=0;
++    addSystemMsg("⚠️ 主机心跳超时，正在尝试恢复…");
++    netGen++;
++    onHostLost(netGen);
++  }
++},5000);
++
+ /* ============ 主机端处理（所有消息统一到这里） ============ */
+ function hostReceiveMsg(fromId,msgData){
+   const timeStr=formatTime(new Date());
+@@ -452,6 +470,7 @@ function broadcastRoster(){
+ }
+ /* 主机对管理类消息的权限校验 */
+ function hostHandleMsg(fromId,data){
++  if(data.type==="hb"){const hc=connections.get(fromId);if(hc&&hc.open){try{hc.send({type:"hb"});}catch(e){}}return;}
+   const sender=members.get(fromId);
+   const senderAdmin=sender?!!sender.admin:false;
+   if(data.type==="adminClaim"){
+@@ -1083,6 +1102,7 @@ function tryJoin(r,opts){
+     },9000);
+     conn.on('open',()=>{
+       opened=true;clearTimeout(failTimer);
++      lastHostMsg=Date.now();
+       refreshPill();
+       addSystemMsg("✅ 已连接房间「"+r+"」");
+       conn.send({type:"join",name:myName});
+@@ -1149,6 +1169,7 @@ function tryRejoinLoop(gen,attempt){
+     connections.set(roomId,conn);
+     conn.on('open',()=>{
+       if(gen!==netGen)return;
++      lastHostMsg=Date.now();
+       refreshPill();
+       addSystemMsg("✅ 已重连房间「"+roomId+"」");
+       conn.send({type:"join",name:myName});
+@@ -1219,6 +1240,8 @@ function setupHostAccept(){
+ 
+ /* ============ 客户端消息 ============ */
+ function clientOnData(data){
++  lastHostMsg=Date.now();
++  if(data.type==="hb")return;
+   if(data.type==="chat"){
+     addMessage(data.time,data.name,data.text,data.name===myName?"msg-self":"msg-other");
+     showNotification(`来自${data.name}`,data.text);
+@@ -1292,6 +1315,11 @@ function updateIdleStats(){
+   const up=hostStartAt?Math.floor((Date.now()-hostStartAt)/60000):0;
+   $("idleStats").textContent=`房间 ${roomId} · ${members.size+1} 人在线 · 已挂机 ${up} 分钟`;
+ }
++/* 标签页关闭/刷新时主动断开，让其他人立刻感知（而不是干等超时） */
++window.addEventListener("pagehide",()=>{
++  try{for(const c of connections.values()){try{c.close();}catch(e){}}}catch(e){}
++  try{if(peer)peer.destroy();}catch(e){}
++});
+ window.addEventListener("beforeunload",e=>{
+   if(idleMode&&isHost){e.preventDefault();e.returnValue="";}
+ });
+@@ -1304,6 +1332,6 @@ window.addEventListener("beforeunload",e=>{
+ })();
+ </script>
+ <!-- VersionInformation||版本信息 -->
+-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#999;z-index:50;pointer-events:none;user-select:none">index · V.T-20261125-2213</div>
++<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#999;z-index:50;pointer-events:none;user-select:none">index · V.T-20261129-2240</div>
+ </body>
+ </html>
