@@ -1,0 +1,22 @@
+name: apply-patch
+on:
+  push:
+    paths:
+      - "patch/index.patch"
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch
+        run: git apply --whitespace=nowarn patch/index.patch
+      - name: Commit and cleanup
+        run: |
+          git config user.name "patch-bot"
+          git config user.email "patch-bot@users.noreply.github.com"
+          git rm -f patch/index.patch .github/workflows/apply-patch.yml
+          git add -A
+          git commit -m "fix(index): 多标签页 —— 自发消息回显、主机心跳探活、pagehide 主动断开"
+          git push
