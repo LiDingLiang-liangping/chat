@@ -1,8 +1,8 @@
-name: apply-index-patch
+name: apply-index
 on:
   push:
     paths:
-      - "patch/idx.patch"
+      - "patch/go.txt"
     branches: [main]
 permissions:
   contents: write
@@ -11,14 +11,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Apply patch
+      - name: Apply
+        run: python3 patch/apply.py
+      - name: Commit
         run: |
           git config user.name "patch-bot"
           git config user.email "patch-bot@users.noreply.github.com"
-          git apply --whitespace=nowarn patch/idx.patch
-          git rm -q patch/idx.patch
+          git rm -r -q patch
           git add -A
-          git commit -m "feat(index): 接入 #大富翁 关键词生成 monopoly.html 链接"
+          git commit -m "feat(index): 接入 #大富翁 关键词 + 版本记录"
           git push
