@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>大富翁 · 江南府城</title>
+<style>
+:root{--ink:#0b1210;--panel:#14201c;--line:#2a3b33;--gold:#d9c08a;--gold2:#f0dfb4;
+  --jade:#79e0bd;--muted:#8ea59c;--red:#e0705a}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:radial-gradient(ellipse at 50% 0%,#14251f,var(--ink) 70%);color:#e9e5d8;min-height:100vh;
+  padding:10px;display:flex;justify-content:center}
+.app{width:100%;max-width:980px;display:flex;flex-direction:column;gap:10px}
+.head{display:flex;align-items:center;gap:10px;padding:2px 4px}
+.head h1{font-family:"Songti SC","STSong",serif;font-size:19px;letter-spacing:4px;
+  background:linear-gradient(180deg,#f4e7c3,#c9a96a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.head .sp{flex:1}
+.head .room{font-size:11px;color:var(--jade);border:1px solid rgba(121,224,189,.3);
+  background:rgba(121,224,189,.07);padding:3px 10px;border-radius:20px}
+
+/* 棋盘 */
+#board{width:100%;aspect-ratio:1/1;display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);
+  gap:2px;background:#0d1714;border:1px solid var(--line);border-radius:10px;padding:4px;user-select:none}
+.tile{position:relative;background:#1a2621;border:1px solid #26332c;border-radius:4px;overflow:hidden;
+  display:flex;flex-direction:column;padding:2px;font-size:9px;line-height:1.15;color:#cfd9d4}
+.tile .bar{height:4px;border-radius:2px;margin-bottom:2px;background:#3a4a42}
+.tile .nm{font-size:9px;font-weight:600;color:#e7dfc9;word-break:break-all}
+.tile .pr{font-size:8px;color:var(--muted);margin-top:auto}
+.tile .lv{font-size:7px;color:#f0dfb4;margin-left:2px;letter-spacing:-1px}
+.tile .od{display:inline-block;width:5px;height:5px;border-radius:1px;margin-right:2px;vertical-align:middle}
+.tile.owned{background:#1d2a24}
+.tile.corner{background:#16221d;align-items:center;justify-content:center;text-align:center;font-size:10px}
+.tile.corner .ic{font-size:16px;margin-bottom:2px}
+.tile.hl{box-shadow:inset 0 0 0 2px var(--jade)}
+.tile .toks{position:absolute;right:2px;bottom:1px;display:flex;gap:1px}
+.tok{width:7px;height:7px;border-radius:50%;border:1px solid rgba(0,0,0,.4)}
+#center{grid-column:2/9;grid-row:2/9;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:8px;background:radial-gradient(ellipse at 50% 40%,#1b2b24,#0f1a16);border-radius:8px;padding:8px}
+#center .title{font-family:"Songti SC",serif;font-size:17px;letter-spacing:8px;text-indent:8px;
+  background:linear-gradient(180deg,#f4e7c3,#b99b5e);-webkit-background-clip:text;background-clip:text;color:transparent}
+#diceBox{display:flex;gap:10px}
+.die{width:44px;height:44px;border-radius:8px;background:#f4efe2;color:#1b221e;font-size:26px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,.4)}
+.die.rolling{animation:sh .5s infinite}
+@keyframes sh{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+#rollBtn{margin-top:4px;padding:10px 30px;font-size:15px;letter-spacing:2px;border-radius:8px;cursor:pointer;
+  border:1px solid rgba(217,192,138,.65);color:#2a1e0c;font-weight:700;
+  background:linear-gradient(180deg,#ecdcae,#c9a96a)}
+#rollBtn:disabled{opacity:.45;cursor:default}
+#tip{font-size:11px;color:var(--muted);text-align:center;min-height:16px;padding:0 8px}
+
+/* 面板 */
+.panel{display:flex;flex-direction:column;gap:8px}
+#players{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.pcard{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;
+  display:flex;flex-direction:column;gap:4px;position:relative}
+.pcard.on{border-color:rgba(217,192,138,.75);box-shadow:0 0 0 1px rgba(217,192,138,.35) inset,0 0 16px rgba(217,192,138,.12)}
+.pcard.dead{opacity:.42}
+.pcard .top{display:flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
+.pcard .nm{font-weight:700;color:#e7dfc9}
+.pcard .mn{color:var(--gold2);font-variant-numeric:tabular-nums}
+.pcard .meta{color:var(--muted);font-size:11px;display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:10px;border:1px solid #3c4d44;border-radius:10px;padding:1px 6px;color:#a9bab2}
+.tag.jail{color:#ffb4a2;border-color:#8a4a3c}
+#log{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;height:132px;
+  overflow-y:auto;font-size:11.5px;line-height:1.7;color:#b9c9c1}
+#log .t{color:#6d857b;margin-right:4px}
+#log .hl{color:var(--gold2)}
+#log .bad{color:#ff9c85}
+#log .good{color:#8ee6bd}
+
+/* 弹层 */
+#mask{position:fixed;inset:0;background:rgba(4,10,8,.72);display:none;align-items:center;justify-content:center;z-index:50;padding:18px}
+#mask.on{display:flex}
+#modal{background:#16221d;border:1px solid #3a4d44;border-radius:12px;padding:18px 20px;max-width:330px;width:100%;
+  box-shadow:0 18px 50px rgba(0,0,0,.6)}
+#modal h3{font-size:15px;color:var(--gold2);margin-bottom:8px;letter-spacing:1px}
+#modal p{font-size:12.5px;color:#c3d2cb;line-height:1.8;margin-bottom:12px}
+#modal .row{display:flex;gap:8px}
+#modal button{flex:1;padding:9px;font-size:13px;border-radius:7px;cursor:pointer;border:1px solid #4a5d53;
+  background:#1e2c26;color:#dbe6df}
+#modal button.pri{background:linear-gradient(180deg,#ecdcae,#c9a96a);color:#2a1e0c;border-color:transparent;font-weight:700}
+#modal button:disabled{opacity:.5;cursor:default}
+
+/* 开局 */
+#setup{padding:6px 2px 20px}
+#setup h2{font-family:"Songti SC",serif;font-size:16px;color:var(--gold2);letter-spacing:2px;margin-bottom:10px}
+#setup .opt{display:flex;gap:8px;margin-bottom:12px}
+#setup .opt button{flex:1;padding:10px;border-radius:8px;border:1px solid #3f5248;background:#1a2721;color:#cfdcd5;font-size:13px;cursor:pointer}
+#setup .opt button.on{background:linear-gradient(180deg,#e8d7a6,#c9a96a);color:#241a09;border-color:transparent;font-weight:700}
+#setup .names{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+#setup .names label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+#setup .names input{width:100%;flex:1;padding:8px;border-radius:7px;border:1px solid #3a4d44;background:#101b17;
+  color:#e9e5d8;font-size:13px;outline:none}
+#setup .names input:focus{border-color:var(--jade)}
+#setup .rules{margin-top:16px;padding:13px 15px;border:1px solid #2c3d35;border-radius:10px;background:#0f1915;font-size:11.5px;color:#9fb3aa;line-height:1.9}
+#setup .rules b{display:block;color:var(--gold2);letter-spacing:2px;margin-bottom:5px;font-size:12px}
+#setup .rules p{margin:0}
+#setup .tip{margin-top:16px;text-align:center;font-size:11.5px;color:#5f746b;letter-spacing:1px}
+#startBtn{width:100%;padding:12px;border-radius:9px;border:none;cursor:pointer;font-size:15px;letter-spacing:3px;
+  background:linear-gradient(180deg,#ecdcae,#c9a96a);color:#2a1e0c;font-weight:700}
+.hide{display:none!important}
+#ver{position:fixed;right:10px;bottom:8px;font-size:11px;color:#5f7268;pointer-events:none}
+@media (max-width:640px){
+  #board{gap:1px;padding:3px}
+  .tile{font-size:7.5px;padding:1px}
+  .tile .nm{font-size:7.5px}
+  .tile .pr{font-size:6.5px}
+  .tile .ic{font-size:12px}
+  #center .title{font-size:13px;letter-spacing:4px}
+  .die{width:36px;height:36px;font-size:20px}
+  #rollBtn{padding:8px 20px;font-size:13px}
+  #log{height:104px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="head">
+    <h1>大富翁</h1>
+    <span class="sp"></span>
+    <span class="room" id="roomBadge">府城 · 单机</span>
+    <button id="restart" style="padding:5px 10px;font-size:11px;border-radius:12px;border:1px solid #3c4d44;background:#1a2621;color:#a9bab2">重开</button>
+  </div>
+
+  <div id="setup">
+    <h2>几位掌柜入局？</h2>
+    <div class="opt" id="cntOpt">
+      <button data-n="2">2 人</button>
+      <button data-n="3" class="on">3 人</button>
+      <button data-n="4">4 人</button>
+    </div>
+    <div class="names" id="nameRow"></div>
+    <button id="startBtn">开 局</button>
+    <div class="rules">
+      <b>玩法</b>
+      <p>① 掷两枚骰走格，掷出双数可再掷一次。<br>
+      ② 无主之地可买，自家之地可升级（最高 3 级，租金翻倍）。<br>
+      ③ 同组三块集齐，该组租金 ×1.6。<br>
+      ④ 经过或停在起点领 $200；踩「入狱」进牢房三回合，掷出双数可提前越狱，否则第三回合缴 $50。<br>
+      ⑤ 「命运」「机会」抽卡；资不抵债即出局，最后剩下的掌柜独霸府城。</p>
+    </div>
+    <p class="tip">同一台设备轮流操作，最多 4 人</p>
+  </div>
+
+  <div id="game" class="hide">
+    <div id="board"></div>
+    <div class="panel">
+      <div id="players"></div>
+      <div id="log"></div>
+    </div>
+  </div>
+</div>
+
+<div id="mask"><div id="modal">
+  <h3 id="mTitle"></h3>
+  <p id="mText"></p>
+  <div class="row" id="mBtns"></div>
+</div></div>
+
+<script>
+/* ================= 配置 ================= */
+const START_MONEY = 1500, SALARY = 200, JAIL_FEE = 50, MAX_LV = 3;
+const GROUPS = {
+  jn:{name:'江南',color:'#79c7a3'}, sy:{name:'书院',color:'#7aa7d9'},
+  sb:{name:'商埠',color:'#d9a86c'}, gy:{name:'官署',color:'#c96a6a'},
+  sj:{name:'山居',color:'#9a86c9'}, sx:{name:'水乡',color:'#5fb7c9'},
+  gf:{name:'工坊',color:'#b98a5a'}, mm:{name:'名门',color:'#d8b955'}
+};
+const COLORS = ['#79e0bd','#f0a878','#8ab6ff','#e58ee0'];
+/* 32 格：0 起点，顺时针（底行右→左） */
+const TILES = [
+  {t:'go',   icon:'🏁', name:'起点'},
+  {t:'p', g:'jn', name:'青石巷',   price:60},
+  {t:'p', g:'jn', name:'米市街',   price:80},
+  {t:'event',kind:'fate', name:'命运'},
+  {t:'p', g:'jn', name:'茶寮',     price:100},
+  {t:'p', g:'sy', name:'文昌阁',   price:120},
+  {t:'p', g:'sy', name:'墨香斋',   price:140},
+  {t:'p', g:'sy', name:'龙门书院', price:160},
+  {t:'jail', icon:'🔒', name:'牢房'},
+  {t:'p', g:'sb', name:'码头',     price:120},
+  {t:'p', g:'sb', name:'钱庄',     price:160},
+  {t:'event',kind:'chance', name:'机会'},
+  {t:'p', g:'sb', name:'布庄',     price:180},
+  {t:'p', g:'gy', name:'县衙',     price:200},
+  {t:'p', g:'gy', name:'城隍庙',   price:220},
+  {t:'p', g:'gy', name:'演武场',   price:240},
+  {t:'park', icon:'🅿️', name:'免费停车'},
+  {t:'p', g:'sj', name:'松风观',   price:220},
+  {t:'p', g:'sj', name:'竹里馆',   price:240},
+  {t:'event',kind:'fate', name:'命运'},
+  {t:'p', g:'sj', name:'云隐寺',   price:260},
+  {t:'p', g:'sx', name:'画舫',     price:260},
+  {t:'p', g:'sx', name:'石桥',     price:280},
+  {t:'p', g:'sx', name:'荷塘',     price:300},
+  {t:'tojail', icon:'🚔', name:'入狱'},
+  {t:'p', g:'gf', name:'铁匠铺',   price:280},
+  {t:'event',kind:'chance', name:'机会'},
+  {t:'p', g:'gf', name:'窑厂',     price:300},
+  {t:'p', g:'gf', name:'织坊',     price:320},
+  {t:'p', g:'mm', name:'京城会馆', price:350},
+  {t:'p', g:'mm', name:'王府',     price:380},
+  {t:'p', g:'mm', name:'仙门',     price:400}
+];
+const RENT_MULT = [1, 2.2, 4, 6.5];
+const UPGRADE_RATE = 0.6;
+
+/* ================= 状态 ================= */
+let G = null;
+const $ = s => document.querySelector(s);
+const boardEl = $('#board'), logEl = $('#log'), playersEl = $('#players');
+
+function rentOf(i){
+  const t = TILES[i], o = G.owner[i];
+  if(o===null||o===undefined) return 0;
+  let r = Math.round(t.price * 0.12 * RENT_MULT[G.level[i]]);
+  if(groupComplete(t.g, o)) r = Math.round(r * 1.6);
+  return r;
+}
+function groupComplete(g, pid){
+  return TILES.every((t,i)=>!(t.t==='p'&&t.g===g) || G.owner[i]===pid) &&
+         TILES.some(t=>t.t==='p'&&t.g===g);
+}
+function money(pid){
+  const p = G.players[pid]; p.money = Math.max(0, p.money);
+  return p.money;
+}
+function alivePlayers(){ return G.players.filter(p=>p.alive); }
+
+/* ================= 棋盘渲染 ================= */
+function cellPos(i){
+  if(i<=8) return [8, 8-i];        // 底行：右→左
+  if(i<=15) return [8-(i-8), 0];   // 左列：下→上
+  if(i<=24) return [0, i-16];      // 顶行：左→右
+  return [i-24, 8];                // 右列：上→下
+}
+function buildBoard(){
+  boardEl.innerHTML = '';
+  const cells = [];
+  for(let i=0;i<32;i++){
+    const [r,c] = cellPos(i);
+    const t = TILES[i];
+    const d = document.createElement('div');
+    const isCorner = [0,8,16,24].includes(i);
+    d.className = 'tile' + (isCorner ? ' corner' : '');
+    d.style.gridRow = r+1; d.style.gridColumn = c+1;
+    d.dataset.i = i;
+    cells.push(d);
+    boardEl.appendChild(d);
+  }
+  const center = document.createElement('div');
+  center.id = 'center';
+  center.innerHTML = `
+    <div class="title">江 南 府 城</div>
+    <div id="diceBox"><div class="die" id="d1">?</div><div class="die" id="d2">?</div></div>
+    <button id="rollBtn">掷 骰</button>
+    <div id="tip">轮到你了就掷骰</div>`;
+  boardEl.appendChild(center);
+  G.cells = cells;
+  G.cells.forEach((el,i)=>paintTile(i));
+  $('#rollBtn').onclick = () => roll();
+  refreshAll();
+}
+function paintTile(i){
+  const t = TILES[i], el = G.cells[i];
+  const own = G.owner[i];
+  let html = '';
+  if(t.t === 'p'){
+    const hasOwn = own!==null&&own!==undefined;
+    const oc = hasOwn ? G.players[own].color : null;
+    if(hasOwn){ el.classList.add('owned'); el.style.borderColor = oc; }
+    else { el.classList.remove('owned'); el.style.borderColor = ''; }
+    html += `<div class="bar" style="background:${GROUPS[t.g].color}"></div>`;
+    html += `<div class="nm">${t.name}${G.level[i]?'<span class="lv">'+'★'.repeat(G.level[i])+'</span>':''}</div>`;
+    html += `<div class="pr">${oc?`<i class="od" style="background:${oc}"></i>`:''}$${t.price}</div>`;
+  } else if(t.t === 'event'){
+    html += `<div class="bar" style="background:#8a6fb0"></div><div class="nm">${t.name}</div><div class="pr">${t.kind==='fate'?'福祸':'机缘'}</div>`;
+  } else {
+    html += `<div class="ic">${t.icon||''}</div><div class="nm">${t.name}</div>`;
+  }
+  html += `<div class="toks" data-ti="${i}"></div>`;
+  el.innerHTML = html;
+}
+function paintTokens(){
+  document.querySelectorAll('.toks').forEach(e=>e.innerHTML='');
+  G.players.forEach(p=>{
+    if(!p.alive) return;
+    const box = document.querySelector(`.toks[data-ti="${p.pos}"]`);
+    if(!box) return;
+    const s = document.createElement('span');
+    s.className = 'tok'; s.style.background = p.color;
+    box.appendChild(s);
+  });
+}
+function refreshAll(){
+  G.cells.forEach((el,i)=>paintTile(i));
+  paintTokens();
+  renderPlayers();
+  updateRollBtn();
+}
+
+/* ================= 玩家面板 ================= */
+function renderPlayers(){
+  playersEl.innerHTML = '';
+  G.players.forEach((p,idx)=>{
+    const cnt = G.owner.filter(o=>o===idx).length;
+    const d = document.createElement('div');
+    d.className = 'pcard' + (idx===G.turn&&!G.over ? ' on' : '') + (p.alive?'':' dead');
+    d.innerHTML = `
+      <div class="top"><span class="dot" style="background:${p.color}"></span><span class="nm">${esc(p.name)}</span>
+        <span class="sp" style="flex:1"></span><span class="mn">$${p.money}</span></div>
+      <div class="meta"><span class="tag">地产 ${cnt}</span>
+        ${p.jail>0?`<span class="tag jail">牢中 ${p.jail} 回合</span>`:''}
+        ${p.pos===0?'<span class="tag">在起点</span>':''}
+        ${p.alive?'':'<span class="tag jail">已出局</span>'}</div>`;
+    playersEl.appendChild(d);
+  });
+}
+function updateRollBtn(){
+  const btn = $('#rollBtn');
+  if(!btn) return;
+  const p = G.players[G.turn];
+  btn.disabled = !!G.over || G.busy || !p || !p.alive;
+  btn.textContent = G.busy ? '…' : (G.over ? '终局' : '掷 骰');
+  $('#tip').textContent = G.over ? '本局结束' : (G.busy ? '结算中…' : `轮到 ${p.name}`);
+}
+
+/* ================= 工具 ================= */
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function rnd(n){ return Math.floor(Math.random()*n); }
+function log(text, cls){
+  const d = document.createElement('div');
+  d.innerHTML = `<span class="t">${new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}</span><span class="${cls||''}">${esc(text)}</span>`;
+  logEl.appendChild(d);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function wait(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+function modal(title, text, buttons){
+  return new Promise(resolve=>{
+    $('#mTitle').textContent = title;
+    $('#mText').innerHTML = text;
+    const box = $('#mBtns'); box.innerHTML = '';
+    buttons.forEach((b,i)=>{
+      const el = document.createElement('button');
+      el.textContent = b.label;
+      if(b.pri) el.classList.add('pri');
+      if(b.disabled) el.disabled = true;
+      el.onclick = ()=>{ $('#mask').classList.remove('on'); resolve(b.value); };
+      box.appendChild(el);
+    });
+    $('#mask').classList.add('on');
+  });
+}
+
+/* ================= 开局 ================= */
+function setupUI(){
+  let n = 3;
+  $('#cntOpt').onclick = e=>{
+    const b = e.target.closest('button'); if(!b) return;
+    n = +b.dataset.n;
+    [...$('#cntOpt').children].forEach(x=>x.classList.toggle('on', x===b));
+    renderNameInputs(n);
+  };
+  $('#startBtn').onclick = ()=>{
+    const inputs = [...document.querySelectorAll('#nameRow input')];
+    const names = inputs.map((el,i)=> (el.value.trim()||`掌柜${i+1}`).slice(0,8));
+    startGame(names);
+  };
+  renderNameInputs(3);
+  const qp = new URLSearchParams(location.search);
+  const room = (qp.get('room')||'').trim();
+  const nm = (qp.get('name')||'').trim();
+  if(room) $('#roomBadge').textContent = '府城 · ' + room.slice(0,16);
+  if(nm){ const f = document.querySelector('#pn0'); if(f) f.value = nm.slice(0,8); }
+}
+function renderNameInputs(n){
+  const row = $('#nameRow'); row.innerHTML = '';
+  for(let i=0;i<n;i++){
+    const l = document.createElement('label');
+    l.innerHTML = `<span class="dot" style="background:${COLORS[i]}"></span>
+      <input id="pn${i}" maxlength="8" placeholder="玩家${i+1}" value="${i===0?'你':''}">`;
+    row.appendChild(l);
+  }
+}
+function startGame(names){
+  $('#setup').classList.add('hide');
+  $('#game').classList.remove('hide');
+  logEl.innerHTML = '';
+  G = {
+    players: names.map((nm,i)=>({name:nm, color:COLORS[i], money:START_MONEY, pos:0, jail:0,
+      alive:true, jailFree:false, lastRoll:[0,0]})),
+    owner: new Array(32).fill(null),
+    level: new Array(32).fill(0),
+    turn: 0, over:false, busy:false,
+    cells: null, round: 1
+  };
+  buildBoard();
+  log(`开局：${names.join('、')}，各持 $${START_MONEY}，过起点得 $${SALARY}`, 'hl');
+  updateRollBtn();
+}
+
+/* ================= 回合流程 ================= */
+async function roll(){
+  if(G.over || G.busy) return;
+  G.busy = true; updateRollBtn();
+  const p = G.players[G.turn];
+
+  /* 牢中 */
+  if(p.jail > 0){
+    const [a,b] = dice2();
+    log(`${p.name} 在牢中掷出 ${a}+${b}`, p.jail>0?'bad':'');
+    if(a===b){ p.jail = 0; log(`${p.name} 掷出双数，越狱成功！`, 'good'); }
+    else{
+      p.jail--;
+      if(p.jail===0){ p.money -= JAIL_FEE; log(`${p.name} 刑满释放，缴罚金 $${JAIL_FEE}`, 'bad'); }
+      else { log(`${p.name} 还需在牢中 ${p.jail} 回合`); }
+      G.busy = false; nextTurn(); return;
+    }
+  }
+
+  const d1 = rnd(6)+1, d2 = rnd(6)+1;
+  animateDice(d1, d2);
+  await wait(520);
+  const steps = d1 + d2;
+  p.lastRoll = [d1, d2];
+  log(`${p.name} 掷出 ${d1} + ${d2} = ${steps}`);
+  setDie(d1, d2);
+
+  await move(p, steps);
+  if(G.over) { G.busy=false; return; }
+  await landOn(p);
+  if(G.over) { G.busy=false; return; }
+
+  /* 双数再来一次（最多连掷三次的简化：只额外一次） */
+  if(d1===d2 && p.alive && !G.over && !G.reRolled){
+    G.reRolled = true;
+    log(`${p.name} 掷出双数，再掷一次`, 'good');
+    G.busy = false;
+    updateRollBtn();
+    return;
+  }
+  G.reRolled = false;
+  G.busy = false;
+  nextTurn();
+}
+
+function dice2(){ return [rnd(6)+1, rnd(6)+1]; }
+function setDie(a,b){ $('#d1').textContent = a; $('#d2').textContent = b; }
+function animateDice(a,b){
+  $('#d1').classList.add('rolling'); $('#d2').classList.add('rolling');
+  const iv = setInterval(()=>{ setDie(rnd(6)+1, rnd(6)+1); }, 70);
+  setTimeout(()=>{ clearInterval(iv); $('#d1').classList.remove('rolling'); $('#d2').classList.remove('rolling'); setDie(a,b); }, 480);
+}
+
+async function move(p, steps){
+  for(let i=0;i<steps;i++){
+    p.pos = (p.pos + 1) % 32;
+    if(p.pos === 0){
+      p.money += SALARY;
+      log(`${p.name} 经过起点，领 $${SALARY}`, 'good');
+    }
+    paintTokens();
+    highlight(p.pos);
+    await wait(110);
+  }
+}
+function highlight(i){
+  G.cells.forEach(c=>c.classList.remove('hl'));
+  if(G.cells[i]) G.cells[i].classList.add('hl');
+}
+
+async function landOn(p){
+  const i = p.pos, t = TILES[i];
+  if(t.t === 'go'){ log(`${p.name} 停在起点`); return; }
+  if(t.t === 'park'){ log(`${p.name} 在免费停车场歇脚`); return; }
+  if(t.t === 'jail'){ log(`${p.name} 路过牢房，探监一次`); return; }
+  if(t.t === 'tojail'){
+    if(p.jailFree){
+      p.jailFree = false;
+      log(`${p.name} 用掉免牢符，免于入狱`, 'good');
+      refreshAll(); return;
+    }
+    p.pos = 8; p.jail = 3;
+    log(`${p.name} 被押入牢房，三回合`, 'bad');
+    refreshAll(); await wait(300); return;
+  }
+  if(t.t === 'event'){ await eventTile(p, t.kind); return; }
+
+  /* 地产 */
+  const own = G.owner[i];
+  if(own === null || own === undefined){
+    await offerBuy(p, i);
+  } else if(own === G.turn){
+    await offerUpgrade(p, i);
+  } else {
+    const owner = G.players[own];
+    if(!owner.alive) return;
+    const rent = rentOf(i);
+    p.money -= rent;
+    owner.money += rent;
+    log(`${p.name} 踩到 ${owner.name} 的「${t.name}」，付租 $${rent}`, 'bad');
+    refreshAll();
+    if(p.money <= 0) await bankrupt(p, owner);
+  }
+}
+
+async function offerBuy(p, i){
+  const t = TILES[i];
+  const can = p.money >= t.price;
+  const v = await modal('无主之地', `<b>${t.name}</b>（${GROUPS[t.g].name}组）<br>地价 $${t.price}，租金 $${Math.round(t.price*0.12)} 起<br>你现有 $${p.money}`,
+    [{label: can?`买下 $${t.price}`:'钱不够', value:'buy', pri:true, disabled:!can},
+     {label:'放弃', value:'no'}]);
+  if(v === 'buy' && can){
+    p.money -= t.price;
+    G.owner[i] = G.turn;
+    log(`${p.name} 买下「${t.name}」$${t.price}`, 'good');
+    if(groupComplete(t.g, G.turn)){
+      log(`${p.name} 集齐「${GROUPS[t.g].name}」全组，租金 ×1.6`, 'good');
+    }
+    refreshAll();
+  }
+}
+
+async function offerUpgrade(p, i){
+  const t = TILES[i], lv = G.level[i];
+  if(lv >= MAX_LV) { log(`${p.name} 回到自家「${t.name}」，已满级`); return; }
+  const cost = Math.round(t.price * UPGRADE_RATE);
+  const can = p.money >= cost;
+  const v = await modal('自家产业', `<b>${t.name}</b> 当前 ${lv?lv+' 级':'空地'}<br>升级花费 $${cost}，租金 $${rentOf(i)} → $${Math.round(t.price*0.12*RENT_MULT[lv+1]*(groupComplete(t.g,G.turn)?1.6:1))}`,
+    [{label: can?`升级 $${cost}`:'钱不够', value:'up', pri:true, disabled:!can},
+     {label:'不了', value:'no'}]);
+  if(v === 'up' && can){
+    p.money -= cost; G.level[i]++;
+    log(`${p.name} 将「${t.name}」升到 ${G.level[i]} 级`, 'good');
+    refreshAll();
+  }
+}
+
+async function eventTile(p, kind){
+  const evs = kind === 'fate' ? FATE : CHANCE;
+  const ev = evs[rnd(evs.length)];
+  log(`${p.name} 抽到${kind==='fate'?'命运':'机会'}：${ev.label}`, 'hl');
+  await ev.run(p);
+}
+
+const FATE = [
+  {label:'祖宅修缮，收租 $150', run:async p=>{ p.money+=150; refreshAll(); }},
+  {label:'生病求医，花费 $80', run:async p=>{ p.money-=80; refreshAll(); }},
+  {label:'祖坟冒烟，前进 3 格', run:async p=>{ await move(p,3); await landOn(p); }},
+  {label:'走错路，后退 2 格', run:async p=>{ for(let i=0;i<2;i++){ p.pos=(p.pos+31)%32; paintTokens(); await wait(110);} await landOn(p); }},
+  {label:'得罪官府，直接入狱', run:async p=>{
+      if(p.jailFree){ p.jailFree=false; log('免牢符抵消了牢狱之灾','good'); }
+      else { p.pos=8; p.jail=3; }
+      refreshAll();
+  }},
+  {label:'施粥济贫，各玩家得 $30', run:async p=>{ G.players.forEach(x=>{ if(x.alive) x.money+=30; }); refreshAll(); }}
+];
+const CHANCE = [
+  {label:'漕运分红 $180', run:async p=>{ p.money+=180; refreshAll(); }},
+  {label:'修桥铺路，花费 $60', run:async p=>{ p.money-=60; refreshAll(); }},
+  {label:'顺风行船，前进 2 格', run:async p=>{ await move(p,2); await landOn(p); }},
+  {label:'被同行挤兑，后退 3 格', run:async p=>{ for(let i=0;i<3;i++){ p.pos=(p.pos+31)%32; paintTokens(); await wait(110);} await landOn(p); }},
+  {label:'免费升级一处自家地产', run:async p=>{
+      const mine = G.owner.map((o,i)=>o===G.players.indexOf(p)?i:-1).filter(i=>i>=0&&G.level[i]<MAX_LV);
+      if(!mine.length){ p.money+=100; log('名下没有可升级的地产，改领 $100','good'); }
+      else { const i = mine[rnd(mine.length)]; G.level[i]++; log(`「${TILES[i].name}」免费升到 ${G.level[i]} 级`,'good'); }
+      refreshAll();
+  }},
+  {label:'获得一张免牢符', run:async p=>{ p.jailFree = true; refreshAll(); }}
+];
+
+async function bankrupt(p, creditor){
+  p.alive = false;
+  log(`${p.name} 资不抵债，出局`, 'bad');
+  G.owner.forEach((o,i)=>{ if(o === G.players.indexOf(p)){ G.owner[i]=null; G.level[i]=0; } });
+  refreshAll();
+  if(alivePlayers().length <= 1){
+    const w = alivePlayers()[0];
+    G.over = true;
+    log(`本局结束，${w.name} 一统府城！`, 'good');
+    await modal('终局', `<b>${esc(w.name)}</b> 独霸江南府城，赢得本局！<br>持有资产 $${w.money}`, [{label:'再来一局', value:'ok', pri:true}]);
+    location.reload();
+  }
+}
+
+function nextTurn(){
+  if(G.over) return;
+  let guard = 0;
+  do{ G.turn = (G.turn+1) % G.players.length; guard++; }
+  while(!G.players[G.turn].alive && guard < 10);
+  if(G.turn === 0 && G.round) G.round++;
+  refreshAll();
+  highlight(G.players[G.turn].pos);
+}
+
+/* ================= 启动 ================= */
+$('#restart').onclick = ()=>{ if(confirm('确定重开本局？')) location.reload(); };
+setupUI();
+</script>
+<div id="ver">monopoly · V.T-20261129-2310</div>
+</body>
+</html>
