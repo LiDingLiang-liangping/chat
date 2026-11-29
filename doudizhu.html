@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>斗地主</title>
+<style>
+:root{--bg:#f7f7f5;--ink:#22262a;--line:#e3e1d9;--sub:#8d8d86;--accent:#2f6b58;--soft:#f0efe9}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  min-height:100vh;display:flex;justify-content:center;padding:12px 10px 20px}
+.app{width:100%;max-width:520px;display:flex;flex-direction:column;gap:10px}
+.head{display:flex;align-items:center;gap:8px}
+.head h1{font-size:17px;font-weight:600;letter-spacing:5px}
+.head .sp{flex:1}
+.badge{font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:20px;padding:3px 10px;background:#fff}
+.head button{font-size:11px;padding:4px 10px;border-radius:20px;border:1px solid var(--line);background:#fff;color:var(--sub)}
+.head button:active{background:var(--soft)}
+
+/* 对手 */
+.foes{display:flex;gap:8px}
+.foe{flex:1;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:3px}
+.foe .nm{font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:5px}
+.foe .nm i{width:6px;height:6px;border-radius:50%;background:#cfcdc4;display:inline-block}
+.foe.landlord{border-color:rgba(47,107,88,.45);background:#fbfdfc}
+.foe.landlord .nm i{background:var(--accent)}
+.foe .cnt{font-size:11px;color:var(--sub)}
+.foe .role{font-size:10px;color:var(--accent);min-height:12px}
+.foe.turn{box-shadow:0 0 0 2px rgba(47,107,88,.22) inset}
+
+/* 桌面 */
+.table{background:#fff;border:1px solid var(--line);border-radius:12px;min-height:150px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px 10px;position:relative}
+.table .who{font-size:11px;color:var(--sub);letter-spacing:1px}
+.table .mini{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;max-width:100%}
+.table .mini .card{width:36px;height:50px;font-size:16px;cursor:default}
+.table .mini .card.sm{font-size:10px}
+.table .ph{font-size:13px;color:#b6b4ab;letter-spacing:2px}
+.bottombar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--sub);border-top:1px dashed var(--line);padding-top:8px;width:100%;justify-content:center}
+#bottom{display:flex;gap:4px}
+.bottombar .card{width:26px;height:36px;font-size:13px;cursor:default;border-radius:5px}
+.bottombar .card.sm{font-size:9px}
+
+/* 手牌 */
+.handbox{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 8px;min-height:86px;
+  display:flex;flex-wrap:wrap;gap:4px;justify-content:center;align-content:flex-start}
+.card{width:40px;height:56px;background:#fff;border:1px solid #dcd9cf;border-radius:7px;
+  display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600;color:#23282d;
+  cursor:pointer;transition:transform .12s,border-color .12s,color .12s;user-select:none}
+.card.sm{font-size:11px;font-weight:600;letter-spacing:0}
+.card.sel{transform:translateY(-12px);border-color:var(--accent);color:var(--accent)}
+.card:active{border-color:#bbb}
+.actions{display:flex;gap:8px}
+.actions button{flex:1;padding:11px;border-radius:9px;font-size:14px;letter-spacing:2px;cursor:pointer;
+  border:1px solid var(--line);background:#fff;color:var(--ink)}
+.actions button.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+.actions button:disabled{opacity:.35;cursor:default}
+.tip{text-align:center;font-size:11.5px;color:var(--sub);min-height:16px}
+#ver{position:fixed;right:10px;bottom:6px;font-size:10.5px;color:#b9b7ae;pointer-events:none}
+.hide{display:none!important}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;background:rgba(34,38,42,.92);color:#fff;
+  font-size:12.5px;padding:7px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+@media(max-width:400px){.card{width:36px;height:52px;font-size:16px}.handbox{gap:3px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="head">
+    <h1>斗地主</h1><span class="sp"></span>
+    <span class="badge" id="phase">发牌</span>
+    <button id="restart">重开</button>
+  </div>
+
+  <div class="foes">
+    <div class="foe" id="foeL"><div class="nm"><i></i><span class="who">左家</span></div><div class="cnt">17 张</div><div class="role"></div></div>
+    <div class="foe" id="foeR"><div class="nm"><i></i><span class="who">右家</span></div><div class="cnt">17 张</div><div class="role"></div></div>
+  </div>
+
+  <div class="table">
+    <div class="who" id="who">—</div>
+    <div class="mini" id="played"><span class="ph">等待出牌</span></div>
+    <div class="bottombar">底牌 <span id="bottom"></span></div>
+  </div>
+
+  <div class="handbox" id="hand"></div>
+  <div class="tip" id="tip"></div>
+  <div class="actions" id="acts">
+    <button id="pass">不出</button>
+    <button id="hint">提示</button>
+    <button id="play" class="pri">出牌</button>
+  </div>
+</div>
+<div id="ver">doudizhu · V.T-20261129-2350</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ 牌 ============ */
+const LBL = {3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K',14:'A',15:'2',16:'小王',17:'大王'};
+const NAMES = ['你','左家','右家'];
+
+function newDeck(){
+  const d=[]; let id=0;
+  for(let r=3;r<=15;r++) for(let k=0;k<4;k++) d.push({r,id:id++});
+  d.push({r:16,id:id++}); d.push({r:17,id:id++});
+  return d;
+}
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+const byRank = (a,b)=> a.r-b.r || a.id-b.id;
+
+function counts(cs){ const m={}; cs.forEach(c=>m[c.r]=(m[c.r]||0)+1); return m; }
+function uniq(cs){ return [...new Set(cs.map(c=>c.r))].sort((a,b)=>a-b); }
+function maxRuns(keys){
+  const out=[]; let cur=[];
+  for(const k of keys){
+    if(cur.length && k===cur[cur.length-1]+1) cur.push(k);
+    else { if(cur.length) out.push(cur); cur=[k]; }
+  }
+  if(cur.length) out.push(cur);
+  return out;
+}
+function windows(run, min){
+  const out=[];
+  for(let len=min; len<=run.length; len++)
+    for(let s=0;s+len<=run.length;s++) out.push(run.slice(s,s+len));
+  return out;
+}
+
+/* ============ 牌型解析 ============ */
+function parse(cs){
+  if(!cs.length) return null;
+  const n=cs.length, k=uniq(cs), c=counts(cs);
+  if(n===2 && c[16]===1 && c[17]===1) return {type:'rocket',n:2,main:100};
+  if(n===4 && k.length===1) return {type:'bomb',n:4,main:k[0]};
+  if(n===1) return {type:'single',n:1,main:k[0]};
+  if(n===2 && k.length===1) return {type:'pair',n:2,main:k[0]};
+  if(n===3 && k.length===1) return {type:'trio',n:3,main:k[0]};
+  if(n===4 && k.length===2){
+    const t=k.find(x=>c[x]===3);
+    if(t!==undefined) return {type:'trio1',n:4,main:t};
+  }
+  if(n===5 && k.length===2){
+    const t=k.find(x=>c[x]===3);
+    if(t!==undefined && k.some(x=>c[x]===2)) return {type:'trio2',n:5,main:t};
+  }
+  if((n===6||n===8) && k.some(x=>c[x]===4)){
+    const t=k.find(x=>c[x]===4);
+    const rest=cs.filter(x=>x.r!==t);
+    if(n===6 && rest.length===2 && counts(rest)[rest[0].r]===1 && rest[0].r!==rest[1].r) return {type:'four2',n:6,main:t};
+    if(n===8 && rest.length===4){
+      const rc=Object.values(counts(rest));
+      if(rc.length===2 && rc.every(v=>v===2)) return {type:'four2p',n:8,main:t};
+    }
+  }
+  if(n>=5 && k.length===n && k[n-1]<=14 && k[n-1]-k[0]===n-1) return {type:'straight',n,main:k[n-1]};
+  if(n>=6 && n%2===0 && k.length===n/2 && k.every(x=>c[x]===2) && k[k.length-1]<=14 && k[k.length-1]-k[0]===k.length-1)
+    return {type:'pchain',n,main:k[k.length-1]};
+  if(n>=6 && n%3===0 && k.length===n/3 && k.every(x=>c[x]===3) && k[k.length-1]<=14 && k[k.length-1]-k[0]===k.length-1)
+    return {type:'plane',n,main:k[k.length-1]};
+  /* 飞机带翅膀 */
+  const trios=k.filter(x=>c[x]>=3 && x<=14);
+  if(n%4===0 && trios.length){
+    const t=n/4;
+    for(const run of maxRuns(trios)) for(const sub of windows(run,t)){
+      const rest=cs.filter(x=>!sub.includes(x.r));
+      if(rest.length===n-3*t) return {type:'plane1',n,main:sub[sub.length-1]};
+    }
+  }
+  if(n%5===0 && trios.length){
+    const t=n/5;
+    for(const run of maxRuns(trios)) for(const sub of windows(run,t)){
+      const rest=cs.filter(x=>!sub.includes(x.r));
+      const rc=Object.values(counts(rest));
+      if(rest.length===2*t && rc.length===t && rc.every(v=>v===2)) return {type:'plane2',n,main:sub[sub.length-1]};
+    }
+  }
+  return null;
+}
+
+function beats(a,b){
+  if(!b) return true;
+  if(!a) return false;
+  if(a.type==='rocket') return true;
+  if(b.type==='rocket') return false;
+  if(a.type==='bomb' && b.type!=='bomb') return true;
+  if(a.type==='bomb' && b.type==='bomb') return a.main>b.main;
+  if(b.type==='bomb') return false;
+  return a.type===b.type && a.n===b.n && a.main>b.main;
+}
+
+/* ============ 走法生成 ============ */
+function genMoves(hand){
+  const s=[...hand].sort(byRank), k=uniq(s), c=counts(s), out=[];
+  const take=(r,num)=>s.filter(x=>x.r===r).slice(0,num);
+
+  k.forEach(r=>{
+    out.push(take(r,1));
+    if(c[r]>=2) out.push(take(r,2));
+    if(c[r]>=3) out.push(take(r,3));
+    if(c[r]>=4) out.push(take(r,4));
+  });
+  if(c[16] && c[17]) out.push([...take(16,1), ...take(17,1)]);
+
+  k.filter(r=>c[r]>=3).forEach(t=>{
+    const kick=s.filter(x=>x.r!==t);
+    if(kick.length) out.push([...take(t,3), kick[0]]);
+    const pr=k.filter(r=>c[r]>=2 && r!==t).sort((a,b)=>a-b);
+    if(pr.length) out.push([...take(t,3), ...take(pr[0],2)]);
+  });
+
+  const rk=k.filter(r=>r<=14);
+  for(const run of maxRuns(rk))
+    for(const sub of windows(run,5)) out.push(sub.map(r=>take(r,1)[0]));
+
+  const pk=k.filter(r=>c[r]>=2 && r<=14);
+  for(const run of maxRuns(pk))
+    for(const sub of windows(run,3)) out.push(sub.flatMap(r=>take(r,2)));
+
+  const tk=k.filter(r=>c[r]>=3 && r<=14);
+  for(const run of maxRuns(tk))
+    for(const sub of windows(run,2)){
+      const base=sub.flatMap(r=>take(r,3));
+      out.push(base);
+      const rest=s.filter(x=>!sub.includes(x.r));
+      if(rest.length>=sub.length) out.push([...base, ...rest.slice(0,sub.length)]);
+      const rp=k.filter(r=>c[r]>=2 && !sub.includes(r)).sort((a,b)=>a-b);
+      if(rp.length>=sub.length) out.push([...base, ...rp.slice(0,sub.length).flatMap(r=>take(r,2))]);
+    }
+
+  k.filter(r=>c[r]===4).forEach(q=>{
+    const rest=s.filter(x=>x.r!==q);
+    if(rest.length>=2) out.push([...take(q,4), ...rest.slice(0,2)]);
+    const rp=k.filter(r=>c[r]>=2 && r!==q).sort((a,b)=>a-b);
+    if(rp.length>=2) out.push([...take(q,4), ...rp.slice(0,2).flatMap(r=>take(r,2))]);
+  });
+
+  return out.map(cards=>({cards, p:parse(cards)})).filter(x=>x.p);
+}
+
+function findBeat(hand, last){
+  const all=genMoves(hand);
+  if(!last) return leadPick(all, hand);
+  const cand=all.filter(m=>beats(m.p,last)).sort((a,b)=>cost(a)-cost(b));
+  return cand.length ? cand[0].cards : null;
+}
+function cost(m){
+  const t=m.p.type;
+  let base = t==='rocket'? 1000 : (t==='bomb'? 500 : 0);
+  return base + m.p.main*2 + (m.p.n>=8?-6:0);
+}
+function leadPick(all, hand){
+  const finish=all.find(m=>m.cards.length===hand.length && m.p.type!=='bomb' && m.p.type!=='rocket');
+  if(finish) return finish.cards;
+  const runType=all.filter(m=>m.p.type==='straight'||m.p.type==='pchain'||m.p.type==='plane');
+  if(runType.length && Math.random()<0.75){
+    runType.sort((a,b)=>a.p.main-b.p.main || b.p.n-a.p.n);
+    return runType[0].cards;
+  }
+  const pairs=all.filter(m=>m.p.type==='pair').sort((a,b)=>a.p.main-b.p.main);
+  if(pairs.length && Math.random()<0.5) return pairs[0].cards;
+  const singles=all.filter(m=>m.p.type==='single').sort((a,b)=>a.p.main-b.p.main);
+  if(singles.length) return singles[0].cards;
+  return all[0].cards;
+}
+
+/* ============ 状态 ============ */
+let G = null;
+const $ = s=>document.querySelector(s);
+const handEl=$('#hand'), playedEl=$('#played'), whoEl=$('#who'), tipEl=$('#tip');
+const btnPlay=$('#play'), btnPass=$('#pass'), btnHint=$('#hint');
+
+function toast(t){
+  const el=$('#toast'); el.textContent=t; el.classList.add('on');
+  clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove('on'),1600);
+}
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+function newGame(){
+  const deck=shuffle(newDeck());
+  G={
+    hands:[[],[],[]], bottom:[], landlord:-1, turn:0, last:null, passes:0,
+    phase:'bid', bidTurn:0, bidDone:0, over:false, sel:new Set(), busy:false
+  };
+  for(let i=0;i<51;i++) G.hands[i%3].push(deck[i]);
+  G.bottom=deck.slice(51);
+  G.hands.forEach(h=>h.sort(byRank));
+  render();
+  if(G.bidTurn===0) setTimeout(()=>bidPrompt(),300);
+  else aiBid();
+}
+
+/* ============ 叫地主 ============ */
+function bidPrompt(){
+  tipEl.textContent='轮到你叫地主（拿到 3 张底牌）';
+  renderActs();
+  $('#acts').classList.remove('hide');
+  btnHint.classList.add('hide');
+  btnPlay.textContent='叫地主';
+  btnPlay.disabled=false;
+  btnPlay.onclick=()=>callLandlord(0);
+  btnPass.classList.remove('hide');
+  btnPass.textContent='不叫';
+  btnPass.disabled=false;
+  btnPass.onclick=()=>nextBid(0);
+}
+function aiBid(){
+  const seat=G.bidTurn;
+  tipEl.textContent=`${NAMES[seat]} 思考中…`;
+  setTimeout(()=>{
+    const h=G.hands[seat], c=counts(h);
+    let sc=0;
+    if(c[16]) sc+=3; if(c[17]) sc+=5;
+    sc += (c[15]||0)*2;
+    Object.values(c).forEach(v=>{ if(v===4) sc+=5; });
+    h.forEach(x=>{ if(x.r>=13) sc+=0.5; });
+    if(sc>=6.5) callLandlord(seat); else nextBid(seat);
+  }, 700);
+}
+function callLandlord(seat){
+  G.landlord=seat;
+  G.hands[seat].push(...G.bottom);
+  G.hands[seat].sort(byRank);
+  G.phase='play'; G.turn=seat; G.last=null; G.passes=0;
+  $('#acts').classList.remove('hide');
+  resetActs();
+  msg(`${NAMES[seat]} 叫地主，拿到底牌`);
+  render();
+  if(seat!==0) setTimeout(()=>aiTurn(seat), 900);
+}
+function nextBid(seat){
+  G.bidDone++;
+  if(G.bidDone>=3){ msg('三家都不叫，重新发牌'); setTimeout(newGame, 1100); return; }
+  G.bidTurn=(seat+1)%3;
+  if(G.bidTurn===0){ resetActs(); bidPrompt(); render(); }
+  else { resetActs(); render(); aiBid(); }
+}
+
+/* ============ 渲染 ============ */
+function render(){
+  if(!G) return;
+  renderFoes();
+  renderHand();
+  renderPlayed();
+  renderActs();
+  $('#phase').textContent = G.over ? '已结束' : (G.phase==='bid' ? '叫地主' : `第 ${G.turn===0?'你':NAMES[G.turn]} 手`);
+  $('#bottom').innerHTML = G.landlord<0 ? '<span class="ph">待定</span>' : G.bottom.map(cardHTMLMini).join('');
+}
+function cardHTMLMini(c){
+  const sm = c.r>=16 ? ' sm' : '';
+  return `<div class="card${sm}">${LBL[c.r]}</div>`;
+}
+function renderFoes(){
+  [[1,'#foeL'],[2,'#foeR']].forEach(([s,sel])=>{
+    const el=$(sel);
+    el.classList.toggle('landlord', G.landlord===s);
+    el.classList.toggle('turn', !G.over && G.phase==='play' && G.turn===s);
+    el.querySelector('.who').textContent=NAMES[s];
+    el.querySelector('.cnt').textContent=`${G.hands[s].length} 张`;
+    el.querySelector('.role').textContent = G.landlord===s ? '地主' : (G.landlord>=0 ? '农民' : '');
+  });
+}
+function renderHand(){
+  const h=G.hands[0];
+  handEl.innerHTML = h.map(c=>{
+    const sm = c.r>=16 ? ' sm' : '';
+    const sel = G.sel.has(c.id) ? ' sel' : '';
+    return `<div class="card${sm}${sel}" data-id="${c.id}">${LBL[c.r]}</div>`;
+  }).join('');
+  handEl.querySelectorAll('.card').forEach(el=>{
+    el.onclick=()=>{
+      if(G.over || G.phase!=='play' || G.turn!==0) return;
+      const id=+el.dataset.id;
+      if(G.sel.has(id)) G.sel.delete(id); else G.sel.add(id);
+      renderHand(); renderActs();
+    };
+  });
+}
+function renderPlayed(){
+  if(!G.last){ whoEl.textContent='—'; playedEl.innerHTML='<span class="ph">等待出牌</span>'; return; }
+  whoEl.textContent = `${NAMES[G.last.seat]} 出`;
+  playedEl.innerHTML = [...G.last.cards].sort(byRank).map(cardHTMLMini).join('');
+}
+function renderActs(){
+  const myTurn = G.phase==='play' && !G.over && G.turn===0;
+  btnPlay.disabled = !myTurn || G.busy;
+  btnPass.disabled = !myTurn || G.busy || !G.last;
+  btnHint.disabled = !myTurn || G.busy;
+  btnHint.classList.toggle('hide', G.phase!=='play');
+}
+function resetActs(){
+  G.sel.clear();
+  btnPlay.textContent='出牌'; btnPass.textContent='不出';
+  btnPlay.disabled=false; btnPass.disabled=false; btnHint.disabled=false;
+  btnPlay.onclick=()=>playSelected();
+  btnPass.onclick=()=>doPass(0);
+  btnHint.onclick=()=>hint();
+  renderHand(); renderActs();
+}
+function msg(t){
+  tipEl.textContent=t;
+}
+function hint(){
+  if(!(G.phase==='play' && !G.over && G.turn===0)) return;
+  const cs=findBeat(G.hands[0], G.last ? G.last.p : null);
+  if(!cs){ msg('没有能压过的牌，只能不出'); return; }
+  G.sel=new Set(cs.map(c=>c.id));
+  renderHand(); renderActs();
+}
+
+/* ============ 出牌 ============ */
+function selectedCards(){
+  return G.hands[0].filter(c=>G.sel.has(c.id));
+}
+function playSelected(){
+  if(!(G.phase==='play' && !G.over && G.turn===0 && !G.busy)) return;
+  const cs=selectedCards();
+  if(!cs.length){ toast('先选牌'); return; }
+  const p=parse(cs);
+  if(!p){ toast('不是合法牌型'); return; }
+  if(G.last && G.last.seat!==0 && !beats(p, G.last.p)){ toast('压不过上家'); return; }
+  doPlay(0, cs, p);
+}
+function doPlay(seat, cards, p){
+  const ids=new Set(cards.map(c=>c.id));
+  G.hands[seat]=G.hands[seat].filter(c=>!ids.has(c.id));
+  G.last={seat, cards:[...cards], p};
+  G.passes=0;
+  G.sel.clear();
+  msg(`${NAMES[seat]} 出 ${describe(p)}`);
+  render();
+  if(G.hands[seat].length===0){ finish(seat); return; }
+  nextTurn();
+}
+function describe(p){
+  const m={single:'单张',pair:'对子',trio:'三张',trio1:'三带一',trio2:'三带二',straight:'顺子',
+    pchain:'连对',plane:'飞机',plane1:'飞机带单',plane2:'飞机带对',four2:'四带二',four2p:'四带两对',bomb:'炸弹',rocket:'王炸'};
+  return m[p.type]||'牌';
+}
+function doPass(seat){
+  G.passes++;
+  msg(`${NAMES[seat]} 不出`);
+  if(G.passes>=2){ G.last=null; G.passes=0; }
+  G.sel.clear();
+  nextTurn();
+}
+function nextTurn(){
+  if(G.over) return;
+  G.turn=(G.turn+1)%3;
+  render();
+  if(G.turn!==0){
+    G.busy=true;
+    setTimeout(()=>aiTurn(G.turn), 700);
+  } else {
+    G.busy=false;
+    renderActs();
+    if(G.phase==='play') msg(G.last ? '轮到你，压或不出' : '轮到你，自由出牌');
+  }
+}
+
+/* ============ AI ============ */
+function aiTurn(seat){
+  if(G.over || G.phase!=='play') return;
+  const hand=G.hands[seat], last=G.last;
+  const isMate = last && seat!==G.landlord && last.seat!==G.landlord;
+  const landlordLeft = G.landlord>=0 ? G.hands[G.landlord].length : 20;
+  const mateLeft = [0,1,2].some(s=>s!==seat && s!==G.landlord && G.hands[s].length<=2);
+
+  if(last && isMate && landlordLeft>2 && !mateLeft){
+    G.busy=false; doPass(seat); return;
+  }
+  let cs=findBeat(hand, last?last.p:null);
+  if(!cs && last && last.p.type!=='bomb' && last.p.type!=='rocket' && (landlordLeft<=2 || G.hands[seat].length<=4)){
+    const all=genMoves(hand).filter(m=>m.p.type==='bomb'||m.p.type==='rocket').sort((a,b)=>cost(a)-cost(b));
+    if(all.length) cs=all[0].cards;
+  }
+  G.busy=false;
+  if(!cs){ doPass(seat); return; }
+  doPlay(seat, cs, parse(cs));
+}
+
+/* ============ 结算 ============ */
+function finish(seat){
+  G.over=true;
+  const landlordWin = seat===G.landlord;
+  render();
+  const title = landlordWin ? '地主胜' : '农民胜';
+  const winner = landlordWin ? G.landlord : [0,1,2].find(s=>s!==G.landlord && G.hands[s].length===0);
+  msg(`${NAMES[seat]} 出完手牌，${title}`);
+  setTimeout(()=>{
+    tipEl.innerHTML = `<b>${title}</b> · ${NAMES[winner]} 先出完 `+
+      `<button id="again" style="margin-left:8px;padding:5px 14px;border-radius:20px;border:1px solid #e3e1d9;background:#fff;font-size:12px">再来一局</button>`;
+    const b=$('#again'); if(b) b.onclick=()=>newGame();
+  }, 450);
+}
+
+/* ============ 启动 ============ */
+$('#restart').onclick=()=>{ if(confirm('重开本局？')) newGame(); };
+newGame();
+</script>
+</body>
+</html>
