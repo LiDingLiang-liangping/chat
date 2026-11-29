@@ -18,6 +18,7 @@ body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-se
 .head .sp{flex:1}
 .head .room{font-size:11px;color:var(--jade);border:1px solid rgba(121,224,189,.3);
   background:rgba(121,224,189,.07);padding:3px 10px;border-radius:20px}
+.head button{padding:5px 10px;font-size:11px;border-radius:12px;border:1px solid #3c4d44;background:#1a2621;color:#a9bab2}
 
 /* 棋盘 */
 #board{width:100%;aspect-ratio:1/1;display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);
@@ -84,25 +85,36 @@ body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-se
 #modal button.pri{background:linear-gradient(180deg,#ecdcae,#c9a96a);color:#2a1e0c;border-color:transparent;font-weight:700}
 #modal button:disabled{opacity:.5;cursor:default}
 
-/* 开局 */
-#setup{padding:6px 2px 20px}
-#setup h2{font-family:"Songti SC",serif;font-size:16px;color:var(--gold2);letter-spacing:2px;margin-bottom:10px}
+/* 开局 / 联机 */
+#setup,#netPanel,#waitPanel{padding:6px 2px 20px}
+#setup h2,#netPanel h2,#waitPanel h2{font-family:"Songti SC",serif;font-size:16px;color:var(--gold2);letter-spacing:2px;margin-bottom:10px}
 #setup .opt{display:flex;gap:8px;margin-bottom:12px}
 #setup .opt button{flex:1;padding:10px;border-radius:8px;border:1px solid #3f5248;background:#1a2721;color:#cfdcd5;font-size:13px;cursor:pointer}
 #setup .opt button.on{background:linear-gradient(180deg,#e8d7a6,#c9a96a);color:#241a09;border-color:transparent;font-weight:700}
 #setup .names{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
 #setup .names label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
-#setup .names input{width:100%;flex:1;padding:8px;border-radius:7px;border:1px solid #3a4d44;background:#101b17;
+#setup .names input,#netPanel input{width:100%;flex:1;padding:8px;border-radius:7px;border:1px solid #3a4d44;background:#101b17;
   color:#e9e5d8;font-size:13px;outline:none}
-#setup .names input:focus{border-color:var(--jade)}
+#setup .names input:focus,#netPanel input:focus{border-color:var(--jade)}
 #setup .rules{margin-top:16px;padding:13px 15px;border:1px solid #2c3d35;border-radius:10px;background:#0f1915;font-size:11.5px;color:#9fb3aa;line-height:1.9}
 #setup .rules b{display:block;color:var(--gold2);letter-spacing:2px;margin-bottom:5px;font-size:12px}
 #setup .rules p{margin:0}
-#setup .tip{margin-top:16px;text-align:center;font-size:11.5px;color:#5f746b;letter-spacing:1px}
-#startBtn{width:100%;padding:12px;border-radius:9px;border:none;cursor:pointer;font-size:15px;letter-spacing:3px;
+#setup .tip,#netPanel .tip,#waitPanel .tip{margin-top:14px;text-align:center;font-size:11.5px;color:#5f746b;letter-spacing:1px}
+#startBtn,#joinNet,#startNet{width:100%;padding:12px;border-radius:9px;border:none;cursor:pointer;font-size:15px;letter-spacing:3px;
   background:linear-gradient(180deg,#ecdcae,#c9a96a);color:#2a1e0c;font-weight:700}
-.hide{display:none!important}
+#joinNet,#startNet{margin-top:12px}
+#netPanel .roomline{font-size:12px;color:var(--muted);margin-bottom:10px}
+#netPanel .roomline b{color:var(--jade);font-weight:600}
+#lobbyList{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
+#lobbyList .row{display:flex;align-items:center;gap:8px;font-size:13px;background:#101b17;border:1px solid #2c3d35;
+  border-radius:8px;padding:8px 10px}
+#lobbyList .row.me{border-color:rgba(121,224,189,.5)}
+#lobbyList .row b{color:#e7dfc9;font-weight:600}
+#lobbyList .hintline{margin-left:auto;font-size:10.5px;color:#6d857b}
+#netTip{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;z-index:60;background:#1b2a22;color:#bfe8d5;
+  border:1px solid #3c5e4d;border-radius:8px;padding:6px 12px;font-size:12px;display:none;box-shadow:0 6px 20px rgba(0,0,0,.45)}
 #ver{position:fixed;right:10px;bottom:8px;font-size:11px;color:#5f7268;pointer-events:none}
+.hide{display:none!important}
 @media (max-width:640px){
   #board{gap:1px;padding:3px}
   .tile{font-size:7.5px;padding:1px}
@@ -122,7 +134,7 @@ body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-se
     <h1>大富翁</h1>
     <span class="sp"></span>
     <span class="room" id="roomBadge">府城 · 单机</span>
-    <button id="restart" style="padding:5px 10px;font-size:11px;border-radius:12px;border:1px solid #3c4d44;background:#1a2621;color:#a9bab2">重开</button>
+    <button id="restart">重开</button>
   </div>
 
   <div id="setup">
@@ -145,6 +157,22 @@ body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-se
     <p class="tip">同一台设备轮流操作，最多 4 人</p>
   </div>
 
+  <div id="netPanel" class="hide">
+    <h2> Peer 联机候场</h2>
+    <div class="roomline">房间：<b id="roomName">—</b></div>
+    <input id="netName" maxlength="8" placeholder="你的昵称">
+    <button id="joinNet">进入房间</button>
+    <p class="tip" id="netTipText">先到的人当房主，房主点开始后一起走棋</p>
+  </div>
+
+  <div id="waitPanel" class="hide">
+    <h2>已入府城</h2>
+    <div id="lobbyList"></div>
+    <button id="startNet" class="hide">开始对局</button>
+    <p class="tip" id="waitTip">等待房主开局…</p>
+    <p class="tip">把当前地址发给朋友，就能同桌对局</p>
+  </div>
+
   <div id="game" class="hide">
     <div id="board"></div>
     <div class="panel">
@@ -159,7 +187,9 @@ body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-se
   <p id="mText"></p>
   <div class="row" id="mBtns"></div>
 </div></div>
+<div id="netTip"></div>
 
+<script src="world_new/js/peerjs.min.js"></script>
 <script>
 /* ================= 配置 ================= */
 const START_MONEY = 1500, SALARY = 200, JAIL_FEE = 50, MAX_LV = 3;
@@ -170,7 +200,6 @@ const GROUPS = {
   gf:{name:'工坊',color:'#b98a5a'}, mm:{name:'名门',color:'#d8b955'}
 };
 const COLORS = ['#79e0bd','#f0a878','#8ab6ff','#e58ee0'];
-/* 32 格：0 起点，顺时针（底行右→左） */
 const TILES = [
   {t:'go',   icon:'🏁', name:'起点'},
   {t:'p', g:'jn', name:'青石巷',   price:60},
@@ -213,6 +242,29 @@ let G = null;
 const $ = s => document.querySelector(s);
 const boardEl = $('#board'), logEl = $('#log'), playersEl = $('#players');
 
+/* 联机 */
+const NET = { on:false, room:'', isHost:false, selfId:null, peer:null, conns:new Map(), hostConn:null, lobby:[], pending:new Map(), over:false, seen:new Map() };
+
+function myId(){ return NET.on ? NET.selfId : null; }
+function isLocal(p){ return !NET.on || p.id === NET.selfId; }
+
+function hashStr(s){
+  let h = 2166136261;
+  for(let i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h>>>0).toString(36);
+}
+function peerOpts(extra){
+  const qp = new URLSearchParams(location.search);
+  const port = qp.get('peerport');
+  const o = Object.assign({debug:0}, extra||{});
+  if(port){ o.host = qp.get('peerhost')||'localhost'; o.port = +port; o.path = '/'; o.secure = false; }
+  return o;
+}
+function roomKey(name){
+  const raw = String(name||'').trim();
+  return 'mono-' + hashStr(raw) + '-' + raw.length;
+}
+
 function rentOf(i){
   const t = TILES[i], o = G.owner[i];
   if(o===null||o===undefined) return 0;
@@ -224,25 +276,20 @@ function groupComplete(g, pid){
   return TILES.every((t,i)=>!(t.t==='p'&&t.g===g) || G.owner[i]===pid) &&
          TILES.some(t=>t.t==='p'&&t.g===g);
 }
-function money(pid){
-  const p = G.players[pid]; p.money = Math.max(0, p.money);
-  return p.money;
-}
 function alivePlayers(){ return G.players.filter(p=>p.alive); }
 
 /* ================= 棋盘渲染 ================= */
 function cellPos(i){
-  if(i<=8) return [8, 8-i];        // 底行：右→左
-  if(i<=15) return [8-(i-8), 0];   // 左列：下→上
-  if(i<=24) return [0, i-16];      // 顶行：左→右
-  return [i-24, 8];                // 右列：上→下
+  if(i<=8) return [8, 8-i];
+  if(i<=15) return [8-(i-8), 0];
+  if(i<=24) return [0, i-16];
+  return [i-24, 8];
 }
 function buildBoard(){
   boardEl.innerHTML = '';
   const cells = [];
   for(let i=0;i<32;i++){
     const [r,c] = cellPos(i);
-    const t = TILES[i];
     const d = document.createElement('div');
     const isCorner = [0,8,16,24].includes(i);
     d.className = 'tile' + (isCorner ? ' corner' : '');
@@ -261,11 +308,12 @@ function buildBoard(){
   boardEl.appendChild(center);
   G.cells = cells;
   G.cells.forEach((el,i)=>paintTile(i));
-  $('#rollBtn').onclick = () => roll();
+  $('#rollBtn').onclick = () => requestRoll();
   refreshAll();
 }
 function paintTile(i){
   const t = TILES[i], el = G.cells[i];
+  if(!el) return;
   const own = G.owner[i];
   let html = '';
   if(t.t === 'p'){
@@ -296,6 +344,7 @@ function paintTokens(){
   });
 }
 function refreshAll(){
+  if(!G || !G.cells) return;
   G.cells.forEach((el,i)=>paintTile(i));
   paintTokens();
   renderPlayers();
@@ -307,44 +356,83 @@ function renderPlayers(){
   playersEl.innerHTML = '';
   G.players.forEach((p,idx)=>{
     const cnt = G.owner.filter(o=>o===idx).length;
+    const me = isLocal(p);
     const d = document.createElement('div');
     d.className = 'pcard' + (idx===G.turn&&!G.over ? ' on' : '') + (p.alive?'':' dead');
     d.innerHTML = `
-      <div class="top"><span class="dot" style="background:${p.color}"></span><span class="nm">${esc(p.name)}</span>
+      <div class="top"><span class="dot" style="background:${p.color}"></span><span class="nm">${esc(p.name)}${me?'（你）':''}</span>
         <span class="sp" style="flex:1"></span><span class="mn">$${p.money}</span></div>
       <div class="meta"><span class="tag">地产 ${cnt}</span>
         ${p.jail>0?`<span class="tag jail">牢中 ${p.jail} 回合</span>`:''}
         ${p.pos===0?'<span class="tag">在起点</span>':''}
-        ${p.alive?'':'<span class="tag jail">已出局</span>'}</div>`;
+        ${p.alive?'':'<span class="tag jail">已出局</span>'}
+        ${p.offline?'<span class="tag jail">掉线</span>':''}</div>`;
     playersEl.appendChild(d);
   });
+}
+function canRollNow(){
+  if(!G || G.over || G.busy) return false;
+  const p = G.players[G.turn];
+  if(!p || !p.alive) return false;
+  return isLocal(p);
 }
 function updateRollBtn(){
   const btn = $('#rollBtn');
   if(!btn) return;
   const p = G.players[G.turn];
-  btn.disabled = !!G.over || G.busy || !p || !p.alive;
+  btn.disabled = !canRollNow();
   btn.textContent = G.busy ? '…' : (G.over ? '终局' : '掷 骰');
-  $('#tip').textContent = G.over ? '本局结束' : (G.busy ? '结算中…' : `轮到 ${p.name}`);
+  const tip = $('#tip');
+  if(!tip) return;
+  if(G.over) tip.textContent = '本局结束';
+  else if(G.busy) tip.textContent = '结算中…';
+  else if(!p) tip.textContent = '';
+  else if(isLocal(p)) tip.textContent = '轮到你，掷骰吧';
+  else tip.textContent = `轮到 ${p.name} 掷骰`;
 }
 
 /* ================= 工具 ================= */
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function rnd(n){ return Math.floor(Math.random()*n); }
-function log(text, cls){
+function addLogLine(text, cls){
   const d = document.createElement('div');
   d.innerHTML = `<span class="t">${new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}</span><span class="${cls||''}">${esc(text)}</span>`;
   logEl.appendChild(d);
   logEl.scrollTop = logEl.scrollHeight;
 }
+function log(text, cls){
+  addLogLine(text, cls);
+  if(NET.on && NET.isHost) bcast({t:'log', text, cls:cls||''});
+}
 function wait(ms){ return new Promise(r=>setTimeout(r,ms)); }
+function bcast(msg, exceptId){
+  NET.conns.forEach((c,id)=>{
+    if(exceptId && id===exceptId) return;
+    try{ if(c.open) c.send(msg); }catch(e){}
+  });
+}
+function snapshot(){
+  return { t:'state',
+    players: G.players.map(p=>({id:p.id,name:p.name,color:p.color,money:p.money,pos:p.pos,jail:p.jail,
+      alive:p.alive,jailFree:!!p.jailFree,offline:!!p.offline})),
+    owner:[...G.owner], level:[...G.level], turn:G.turn, over:G.over, busy:G.busy,
+    dice:[...(G.dice||['?','?'])] };
+}
+function sync(){
+  refreshAll();
+  deckDice();
+  if(NET.on && NET.isHost) bcast(snapshot());
+}
+function deckDice(){
+  if(G && G.dice){ setDie(G.dice[0], G.dice[1]); }
+}
 
 function modal(title, text, buttons){
   return new Promise(resolve=>{
     $('#mTitle').textContent = title;
     $('#mText').innerHTML = text;
     const box = $('#mBtns'); box.innerHTML = '';
-    buttons.forEach((b,i)=>{
+    buttons.forEach(b=>{
       const el = document.createElement('button');
       el.textContent = b.label;
       if(b.pri) el.classList.add('pri');
@@ -353,6 +441,20 @@ function modal(title, text, buttons){
       box.appendChild(el);
     });
     $('#mask').classList.add('on');
+  });
+}
+
+/* ================= 决策（本地弹窗 / 远程询问） ================= */
+async function decide(p, payload){
+  if(isLocal(p)) return modal(payload.title, payload.text, payload.buttons);
+  const conn = NET.conns.get(p.id);
+  if(!conn || !conn.open) { log(`${p.name} 已离线，自动放弃`, 'bad'); return 'no'; }
+  return new Promise(res=>{
+    NET.pending.set(p.id, res);
+    try{ conn.send({t:'ask', ...payload}); }catch(e){ NET.pending.delete(p.id); res('no'); return; }
+    setTimeout(()=>{
+      if(NET.pending.get(p.id) === res){ NET.pending.delete(p.id); log(`${p.name} 超时未响应，放弃`, 'bad'); res('no'); }
+    }, 45000);
   });
 }
 
@@ -368,13 +470,11 @@ function setupUI(){
   $('#startBtn').onclick = ()=>{
     const inputs = [...document.querySelectorAll('#nameRow input')];
     const names = inputs.map((el,i)=> (el.value.trim()||`掌柜${i+1}`).slice(0,8));
-    startGame(names);
+    startSolo(names);
   };
   renderNameInputs(3);
   const qp = new URLSearchParams(location.search);
-  const room = (qp.get('room')||'').trim();
   const nm = (qp.get('name')||'').trim();
-  if(room) $('#roomBadge').textContent = '府城 · ' + room.slice(0,16);
   if(nm){ const f = document.querySelector('#pn0'); if(f) f.value = nm.slice(0,8); }
 }
 function renderNameInputs(n){
@@ -386,61 +486,74 @@ function renderNameInputs(n){
     row.appendChild(l);
   }
 }
-function startGame(names){
+function newState(players){
+  return {
+    players: players.map((p,i)=>({id:p.id, name:p.name, color:COLORS[i%COLORS.length], money:START_MONEY,
+      pos:0, jail:0, alive:true, jailFree:false, offline:false})),
+    owner: new Array(32).fill(null),
+    level: new Array(32).fill(0),
+    turn:0, over:false, busy:false, cells:null, round:1, dice:['?','?'], reRolled:false
+  };
+}
+function startSolo(names){
   $('#setup').classList.add('hide');
   $('#game').classList.remove('hide');
   logEl.innerHTML = '';
-  G = {
-    players: names.map((nm,i)=>({name:nm, color:COLORS[i], money:START_MONEY, pos:0, jail:0,
-      alive:true, jailFree:false, lastRoll:[0,0]})),
-    owner: new Array(32).fill(null),
-    level: new Array(32).fill(0),
-    turn: 0, over:false, busy:false,
-    cells: null, round: 1
-  };
+  G = newState(names.map((nm,i)=>({id:'p'+i, name:nm})));
   buildBoard();
   log(`开局：${names.join('、')}，各持 $${START_MONEY}，过起点得 $${SALARY}`, 'hl');
   updateRollBtn();
 }
 
 /* ================= 回合流程 ================= */
-async function roll(){
-  if(G.over || G.busy) return;
-  G.busy = true; updateRollBtn();
+function requestRoll(){
+  if(!canRollNow()) return;
+  if(NET.on && !NET.isHost){
+    const p = G.players[G.turn];
+    if(!isLocal(p)) return;
+    try{ NET.hostConn.send({t:'roll'}); }catch(e){ toast('与房主的连接已断'); }
+    return;
+  }
+  doRoll();
+}
+
+async function doRoll(){
+  if(!G || G.over || G.busy) return;
+  G.busy = true; sync();
   const p = G.players[G.turn];
 
   /* 牢中 */
   if(p.jail > 0){
-    const [a,b] = dice2();
-    log(`${p.name} 在牢中掷出 ${a}+${b}`, p.jail>0?'bad':'');
+    const [a,b] = [rnd(6)+1, rnd(6)+1];
+    setDie(a,b);
+    log(`${p.name} 在牢中掷出 ${a}+${b}`, 'bad');
     if(a===b){ p.jail = 0; log(`${p.name} 掷出双数，越狱成功！`, 'good'); }
     else{
       p.jail--;
       if(p.jail===0){ p.money -= JAIL_FEE; log(`${p.name} 刑满释放，缴罚金 $${JAIL_FEE}`, 'bad'); }
       else { log(`${p.name} 还需在牢中 ${p.jail} 回合`); }
-      G.busy = false; nextTurn(); return;
+      G.busy = false; sync(); nextTurn(); return;
     }
   }
 
   const d1 = rnd(6)+1, d2 = rnd(6)+1;
+  G.dice = [d1,d2];
   animateDice(d1, d2);
+  if(NET.on && NET.isHost) bcast({t:'dice', d1, d2, who:G.turn, from:p.pos, steps:d1+d2, busy:true});
   await wait(520);
-  const steps = d1 + d2;
-  p.lastRoll = [d1, d2];
+  setDie(d1,d2);
+  const steps = d1+d2;
   log(`${p.name} 掷出 ${d1} + ${d2} = ${steps}`);
-  setDie(d1, d2);
 
   await move(p, steps);
-  if(G.over) { G.busy=false; return; }
+  if(G.over){ G.busy=false; sync(); return; }
   await landOn(p);
-  if(G.over) { G.busy=false; return; }
+  if(G.over){ G.busy=false; sync(); return; }
 
-  /* 双数再来一次（最多连掷三次的简化：只额外一次） */
   if(d1===d2 && p.alive && !G.over && !G.reRolled){
     G.reRolled = true;
     log(`${p.name} 掷出双数，再掷一次`, 'good');
-    G.busy = false;
-    updateRollBtn();
+    G.busy = false; sync();
     return;
   }
   G.reRolled = false;
@@ -448,12 +561,13 @@ async function roll(){
   nextTurn();
 }
 
-function dice2(){ return [rnd(6)+1, rnd(6)+1]; }
-function setDie(a,b){ $('#d1').textContent = a; $('#d2').textContent = b; }
+function setDie(a,b){ const e1=$('#d1'),e2=$('#d2'); if(e1) e1.textContent = a; if(e2) e2.textContent = b; }
 function animateDice(a,b){
-  $('#d1').classList.add('rolling'); $('#d2').classList.add('rolling');
+  const e1=$('#d1'), e2=$('#d2');
+  if(!e1||!e2) return;
+  e1.classList.add('rolling'); e2.classList.add('rolling');
   const iv = setInterval(()=>{ setDie(rnd(6)+1, rnd(6)+1); }, 70);
-  setTimeout(()=>{ clearInterval(iv); $('#d1').classList.remove('rolling'); $('#d2').classList.remove('rolling'); setDie(a,b); }, 480);
+  setTimeout(()=>{ clearInterval(iv); e1.classList.remove('rolling'); e2.classList.remove('rolling'); setDie(a,b); }, 480);
 }
 
 async function move(p, steps){
@@ -482,15 +596,14 @@ async function landOn(p){
     if(p.jailFree){
       p.jailFree = false;
       log(`${p.name} 用掉免牢符，免于入狱`, 'good');
-      refreshAll(); return;
+      sync(); return;
     }
     p.pos = 8; p.jail = 3;
     log(`${p.name} 被押入牢房，三回合`, 'bad');
-    refreshAll(); await wait(300); return;
+    sync(); await wait(300); return;
   }
   if(t.t === 'event'){ await eventTile(p, t.kind); return; }
 
-  /* 地产 */
   const own = G.owner[i];
   if(own === null || own === undefined){
     await offerBuy(p, i);
@@ -503,7 +616,7 @@ async function landOn(p){
     p.money -= rent;
     owner.money += rent;
     log(`${p.name} 踩到 ${owner.name} 的「${t.name}」，付租 $${rent}`, 'bad');
-    refreshAll();
+    sync();
     if(p.money <= 0) await bankrupt(p, owner);
   }
 }
@@ -511,32 +624,32 @@ async function landOn(p){
 async function offerBuy(p, i){
   const t = TILES[i];
   const can = p.money >= t.price;
-  const v = await modal('无主之地', `<b>${t.name}</b>（${GROUPS[t.g].name}组）<br>地价 $${t.price}，租金 $${Math.round(t.price*0.12)} 起<br>你现有 $${p.money}`,
-    [{label: can?`买下 $${t.price}`:'钱不够', value:'buy', pri:true, disabled:!can},
-     {label:'放弃', value:'no'}]);
+  const v = await decide(p, {kind:'buy', title:'无主之地',
+    text:`<b>${t.name}</b>（${GROUPS[t.g].name}组）<br>地价 $${t.price}，租金 $${Math.round(t.price*0.12)} 起<br>你现有 $${p.money}`,
+    buttons:[{label: can?`买下 $${t.price}`:'钱不够', value:'buy', pri:true, disabled:!can},
+             {label:'放弃', value:'no'}]});
   if(v === 'buy' && can){
     p.money -= t.price;
     G.owner[i] = G.turn;
     log(`${p.name} 买下「${t.name}」$${t.price}`, 'good');
-    if(groupComplete(t.g, G.turn)){
-      log(`${p.name} 集齐「${GROUPS[t.g].name}」全组，租金 ×1.6`, 'good');
-    }
-    refreshAll();
+    if(groupComplete(t.g, G.turn)) log(`${p.name} 集齐「${GROUPS[t.g].name}」全组，租金 ×1.6`, 'good');
+    sync();
   }
 }
 
 async function offerUpgrade(p, i){
   const t = TILES[i], lv = G.level[i];
-  if(lv >= MAX_LV) { log(`${p.name} 回到自家「${t.name}」，已满级`); return; }
+  if(lv >= MAX_LV){ log(`${p.name} 回到自家「${t.name}」，已满级`); return; }
   const cost = Math.round(t.price * UPGRADE_RATE);
   const can = p.money >= cost;
-  const v = await modal('自家产业', `<b>${t.name}</b> 当前 ${lv?lv+' 级':'空地'}<br>升级花费 $${cost}，租金 $${rentOf(i)} → $${Math.round(t.price*0.12*RENT_MULT[lv+1]*(groupComplete(t.g,G.turn)?1.6:1))}`,
-    [{label: can?`升级 $${cost}`:'钱不够', value:'up', pri:true, disabled:!can},
-     {label:'不了', value:'no'}]);
+  const v = await decide(p, {kind:'up', title:'自家产业',
+    text:`<b>${t.name}</b> 当前 ${lv?lv+' 级':'空地'}<br>升级花费 $${cost}，租金 $${rentOf(i)} → $${Math.round(t.price*0.12*RENT_MULT[lv+1]*(groupComplete(t.g,G.turn)?1.6:1))}`,
+    buttons:[{label: can?`升级 $${cost}`:'钱不够', value:'up', pri:true, disabled:!can},
+             {label:'不了', value:'no'}]});
   if(v === 'up' && can){
     p.money -= cost; G.level[i]++;
     log(`${p.name} 将「${t.name}」升到 ${G.level[i]} 级`, 'good');
-    refreshAll();
+    sync();
   }
 }
 
@@ -545,45 +658,47 @@ async function eventTile(p, kind){
   const ev = evs[rnd(evs.length)];
   log(`${p.name} 抽到${kind==='fate'?'命运':'机会'}：${ev.label}`, 'hl');
   await ev.run(p);
+  sync();
 }
 
 const FATE = [
-  {label:'祖宅修缮，收租 $150', run:async p=>{ p.money+=150; refreshAll(); }},
-  {label:'生病求医，花费 $80', run:async p=>{ p.money-=80; refreshAll(); }},
+  {label:'祖宅修缮，收租 $150', run:async p=>{ p.money+=150; }},
+  {label:'生病求医，花费 $80', run:async p=>{ p.money-=80; }},
   {label:'祖坟冒烟，前进 3 格', run:async p=>{ await move(p,3); await landOn(p); }},
   {label:'走错路，后退 2 格', run:async p=>{ for(let i=0;i<2;i++){ p.pos=(p.pos+31)%32; paintTokens(); await wait(110);} await landOn(p); }},
   {label:'得罪官府，直接入狱', run:async p=>{
       if(p.jailFree){ p.jailFree=false; log('免牢符抵消了牢狱之灾','good'); }
       else { p.pos=8; p.jail=3; }
-      refreshAll();
   }},
-  {label:'施粥济贫，各玩家得 $30', run:async p=>{ G.players.forEach(x=>{ if(x.alive) x.money+=30; }); refreshAll(); }}
+  {label:'施粥济贫，各玩家得 $30', run:async p=>{ G.players.forEach(x=>{ if(x.alive) x.money+=30; }); }}
 ];
 const CHANCE = [
-  {label:'漕运分红 $180', run:async p=>{ p.money+=180; refreshAll(); }},
-  {label:'修桥铺路，花费 $60', run:async p=>{ p.money-=60; refreshAll(); }},
+  {label:'漕运分红 $180', run:async p=>{ p.money+=180; }},
+  {label:'修桥铺路，花费 $60', run:async p=>{ p.money-=60; }},
   {label:'顺风行船，前进 2 格', run:async p=>{ await move(p,2); await landOn(p); }},
   {label:'被同行挤兑，后退 3 格', run:async p=>{ for(let i=0;i<3;i++){ p.pos=(p.pos+31)%32; paintTokens(); await wait(110);} await landOn(p); }},
   {label:'免费升级一处自家地产', run:async p=>{
-      const mine = G.owner.map((o,i)=>o===G.players.indexOf(p)?i:-1).filter(i=>i>=0&&G.level[i]<MAX_LV);
+      const me = G.players.indexOf(p);
+      const mine = G.owner.map((o,i)=>o===me?i:-1).filter(i=>i>=0&&G.level[i]<MAX_LV);
       if(!mine.length){ p.money+=100; log('名下没有可升级的地产，改领 $100','good'); }
       else { const i = mine[rnd(mine.length)]; G.level[i]++; log(`「${TILES[i].name}」免费升到 ${G.level[i]} 级`,'good'); }
-      refreshAll();
   }},
-  {label:'获得一张免牢符', run:async p=>{ p.jailFree = true; refreshAll(); }}
+  {label:'获得一张免牢符', run:async p=>{ p.jailFree = true; }}
 ];
 
 async function bankrupt(p, creditor){
   p.alive = false;
   log(`${p.name} 资不抵债，出局`, 'bad');
-  G.owner.forEach((o,i)=>{ if(o === G.players.indexOf(p)){ G.owner[i]=null; G.level[i]=0; } });
-  refreshAll();
+  const idx = G.players.indexOf(p);
+  G.owner.forEach((o,i)=>{ if(o === idx){ G.owner[i]=null; G.level[i]=0; } });
+  sync();
   if(alivePlayers().length <= 1){
     const w = alivePlayers()[0];
     G.over = true;
     log(`本局结束，${w.name} 一统府城！`, 'good');
-    await modal('终局', `<b>${esc(w.name)}</b> 独霸江南府城，赢得本局！<br>持有资产 $${w.money}`, [{label:'再来一局', value:'ok', pri:true}]);
-    location.reload();
+    sync();
+    const v = await modal('终局', `<b>${esc(w.name)}</b> 独霸江南府城，赢得本局！<br>持有资产 $${w.money}`, [{label:'再来一局', value:'ok', pri:true}]);
+    if(v==='ok') location.reload();
   }
 }
 
@@ -591,16 +706,253 @@ function nextTurn(){
   if(G.over) return;
   let guard = 0;
   do{ G.turn = (G.turn+1) % G.players.length; guard++; }
-  while(!G.players[G.turn].alive && guard < 10);
+  while(!G.players[G.turn].alive && guard < 12);
   if(G.turn === 0 && G.round) G.round++;
-  refreshAll();
+  sync();
   highlight(G.players[G.turn].pos);
 }
 
+/* ================= 联机 ================= */
+function toast(text){
+  const el = $('#netTip');
+  el.textContent = text; el.style.display = 'block';
+  setTimeout(()=>{ el.style.display = 'none'; }, 2600);
+}
+function showNetPanel(){
+  $('#setup').classList.add('hide');
+  $('#netPanel').classList.remove('hide');
+  $('#roomName').textContent = NET.room;
+  const nm = (new URLSearchParams(location.search).get('name')||'').trim();
+  if(nm) $('#netName').value = nm.slice(0,8);
+  $('#roomBadge').textContent = '府城 · ' + NET.room.slice(0,12);
+}
+function renderLobby(){
+  const box = $('#lobbyList'); box.innerHTML = '';
+  NET.lobby.forEach((p,i)=>{
+    const d = document.createElement('div');
+    d.className = 'row' + (p.id===NET.selfId ? ' me' : '');
+    d.innerHTML = `<span class="dot" style="background:${COLORS[i%COLORS.length]}"></span><b>${esc(p.name)}</b>
+      <span class="hintline">${p.id===NET.selfId?'你':''}${i===0?' · 房主':''}${p.offline?' · 掉线':''}</span>`;
+    box.appendChild(d);
+  });
+  const isHost = NET.isHost;
+  $('#startNet').classList.toggle('hide', !isHost);
+  $('#waitTip').textContent = isHost
+    ? `已入座 ${NET.lobby.length} 人，至少 1 人即可开局（建议 2–4 人）`
+    : '等待房主开局…';
+}
+function enterLobby(){
+  $('#netPanel').classList.add('hide');
+  $('#waitPanel').classList.remove('hide');
+  renderLobby();
+}
+function startNetGame(){
+  if(!NET.isHost) return;
+  const players = NET.lobby.map(p=>({id:p.id, name:p.name}));
+  NET.conns.forEach(c=>{ try{ c.send({t:'start', players}); }catch(e){} });
+  $('#waitPanel').classList.add('hide');
+  $('#game').classList.remove('hide');
+  logEl.innerHTML = '';
+  G = newState(players);
+  buildBoard();
+  log(`开局：${players.map(p=>p.name).join('、')}，各持 $${START_MONEY}，过起点得 $${SALARY}`, 'hl');
+  sync();
+}
+
+function joinNet(){
+  const name = ($('#netName').value||'').trim() || '掌柜';
+  NET.room = (new URLSearchParams(location.search).get('room')||'MainRoom').trim() || 'MainRoom';
+  const key = roomKey(NET.room);
+  $('#joinNet').disabled = true;
+  $('#joinNet').textContent = '正在入城…';
+  $('#netTipText').textContent = '正在寻找房间…';
+
+  const p = new Peer(key, peerOpts());
+  NET.peer = p;
+  p.on('open', ()=>{
+    /* 抢到房主 */
+    NET.isHost = true; NET.selfId = 'host'; NET.on = true;
+    NET.lobby = [{id:'host', name}];
+    p.on('connection', onHostConn);
+    $('#netTipText').textContent = '';
+    enterLobby();
+    toast('你成为了房主');
+  });
+  p.on('error', err=>{
+    const t = err && err.type;
+    if(t==='unavailable-id' || t==='id-taken'){
+      /* 房间已被占，作为客人加入 */
+      try{ p.destroy(); }catch(e){}
+      joinAsClient(name, key);
+    } else {
+      $('#joinNet').disabled = false;
+      $('#joinNet').textContent = '进入房间';
+      $('#netTipText').textContent = '连接失败：' + (t||'网络异常') + '，可重试';
+    }
+  });
+}
+function joinAsClient(name, key){
+  const p = new Peer(undefined, peerOpts());
+  NET.peer = p;
+  p.on('open', id=>{
+    NET.selfId = id; NET.on = true;
+    const conn = p.connect(key, { reliable:true });
+    NET.hostConn = conn;
+    let got = false;
+    conn.on('open', ()=>{
+      conn.send({t:'join', name});
+      setInterval(()=>{ try{ conn.send({t:'ping'}); }catch(e){} }, 5000);
+      setTimeout(()=>{ if(!got){ $('#netTipText').textContent = '房主没有响应，请刷新重试'; } }, 8000);
+    });
+    conn.on('data', d=>{
+      got = true;
+      onClientData(d);
+    });
+    conn.on('close', ()=>{
+      if(G && !G.over) toast('与房主断开连接');
+      NET.over = true;
+    });
+    conn.on('error', ()=>{ if(!got){ $('#joinNet').disabled = false; $('#joinNet').textContent='进入房间'; $('#netTipText').textContent='加入失败，请重试'; } });
+  });
+  p.on('error', err=>{
+    const t = err && err.type;
+    if(t==='peer-unavailable'){ $('#netTipText').textContent = '房间不存在（房主可能已离开），可刷新重试'; }
+  });
+}
+
+function onClientData(d){
+  if(!d || typeof d!=='object') return;
+  switch(d.t){
+    case 'welcome': enterLobby(); break;
+    case 'lobby':
+      NET.lobby = d.players||[];
+      if(!G) { enterLobby(); renderLobby(); }
+      break;
+    case 'start':
+      NET.lobby = d.players||NET.lobby;
+      $('#waitPanel').classList.add('hide');
+      $('#netPanel').classList.add('hide');
+      $('#game').classList.remove('hide');
+      logEl.innerHTML = '';
+      G = newState(d.players.map(p=>({id:p.id, name:p.name})));
+      buildBoard();
+      log('对局开始，房主先手', 'hl');
+      break;
+    case 'state':
+      applyState(d);
+      break;
+    case 'log':
+      addLogLine(d.text, d.cls);
+      break;
+    case 'dice':
+      G.busy = true; updateRollBtn();
+      animateDice(d.d1, d.d2);
+      clientMoveAnim(d.who, d.from, d.steps);
+      break;
+    case 'ask':
+      modal(d.title, d.text, d.buttons).then(v=>{
+        try{ NET.hostConn.send({t:'answer', v}); }catch(e){}
+      });
+      break;
+    case 'end':
+      toast(d.text||'房主已结束本局');
+      if(G){ G.over = true; refreshAll(); }
+      break;
+  }
+}
+async function clientMoveAnim(who, from, steps){
+  const p = G.players[who]; if(!p) return;
+  p.pos = from; paintTokens();
+  for(let i=0;i<steps;i++){ p.pos = (p.pos+1)%32; paintTokens(); await wait(110); }
+}
+function applyState(d){
+  if(!G || !G.cells) return;
+  G.players = d.players.map(p=>({...p}));
+  G.owner = d.owner; G.level = d.level;
+  G.turn = d.turn; G.over = d.over; G.busy = d.busy;
+  G.dice = d.dice || G.dice;
+  refreshAll();
+  setDie(G.dice[0], G.dice[1]);
+  highlight(G.players[G.turn] ? G.players[G.turn].pos : 0);
+}
+
+function onHostConn(conn){
+  conn.on('open', ()=>{ NET.conns.set(conn.peer, conn); });
+  conn.on('data', d=>onHostData(conn, d));
+  conn.on('close', ()=>{
+    NET.conns.delete(conn.peer);
+    const inLobby = NET.lobby.find(p=>p.id===conn.peer);
+    if(inLobby && !G){ NET.lobby = NET.lobby.filter(p=>p.id!==conn.peer); renderLobby(); return; }
+    if(G){
+      const idx = G.players.findIndex(p=>p.id===conn.peer);
+      if(idx>=0){
+        G.players[idx].offline = true;
+        log(`${G.players[idx].name} 掉线了`, 'bad');
+        if(!G.over && G.turn===idx && !G.busy){ nextTurn(); }
+        sync();
+      }
+    }
+  });
+  conn.on('error', ()=>{});
+}
+function onHostData(conn, d){
+  NET.seen.set(conn.peer, Date.now());
+  if(!d || typeof d!=='object') return;
+  if(d.t==='join'){
+    if(G){ try{ conn.send({t:'end', text:'本局已开始，请等下一局'}); }catch(e){} try{conn.close();}catch(e){} return; }
+    const nm = String(d.name||'掌柜').slice(0,8);
+    NET.lobby.push({id:conn.peer, name:nm});
+    try{ conn.send({t:'welcome'}); }catch(e){}
+    NET.lobby.forEach(p=>{
+      const c = NET.conns.get(p.id);
+      if(c && c.open) try{ c.send({t:'lobby', players:NET.lobby}); }catch(e){}
+    });
+    renderLobby();
+    return;
+  }
+  if(d.t==='roll'){
+    const idx = G ? G.players.findIndex(p=>p.id===conn.peer) : -1;
+    if(G && !G.over && !G.busy && idx===G.turn) doRoll();
+    return;
+  }
+  if(d.t==='answer'){
+    const res = NET.pending.get(conn.peer);
+    if(res){ NET.pending.delete(conn.peer); res(d.v); }
+    return;
+  }
+  if(d.t==='ping'){ try{ conn.send({t:'pong'}); }catch(e){} }
+}
+
+/* 房主：心跳看门狗，客户端掉线 14s 判定离线 */
+setInterval(()=>{
+  if(!NET.isHost || !G || G.over) return;
+  const now = Date.now();
+  G.players.forEach((p,idx)=>{
+    if(p.id === NET.selfId || p.offline) return;
+    const last = NET.seen.get(p.id) || now;
+    if(now - last > 14000){
+      p.offline = true;
+      log(`${p.name} 掉线了`, 'bad');
+      if(!G.over && G.turn === idx && !G.busy) nextTurn(); else sync();
+    }
+  });
+}, 4000);
+
 /* ================= 启动 ================= */
 $('#restart').onclick = ()=>{ if(confirm('确定重开本局？')) location.reload(); };
-setupUI();
+(function boot(){
+  const qp = new URLSearchParams(location.search);
+  const room = (qp.get('room')||'').trim();
+  if(room){
+    NET.room = room;
+    showNetPanel();
+    $('#joinNet').onclick = joinNet;
+    $('#startNet').onclick = startNetGame;
+  } else {
+    setupUI();
+  }
+})();
 </script>
-<div id="ver">monopoly · V.T-20261129-2310</div>
+<div id="ver">monopoly · V.T-20261129-2330</div>
 </body>
 </html>
