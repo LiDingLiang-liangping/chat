@@ -391,7 +391,7 @@ function renderLinks(text){
   const goUrl=`go.html?room=${rid}&name=${nameQ}`;
   const csUrl=`cs.html?room=${rid}&name=${nameQ}`;
   const monoUrl=`monopoly.html?room=${rid}&name=${nameQ}`;
-  const ddzUrl=`doudizhu.html`;
+  const ddzUrl=`doudizhu.html?room=${rid}&name=${nameQ}`;
   let out=esc(text);
   out=out.replace(/#画板|#board/g,`<a target="_blank" class="board-link" href="${boardUrl}">#画板</a>`);
   out=out.replace(/#狼人杀|#wolf/g,`<a target="_blank" class="wolf-link" href="${wolfUrl}">#狼人杀</a>`);
@@ -1338,6 +1338,6 @@ window.addEventListener("beforeunload",e=>{
 })();
 </script>
 <!-- VersionInformation||版本信息 -->
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#999;z-index:50;pointer-events:none;user-select:none">index · V.T-20261129-2350</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#999;z-index:50;pointer-events:none;user-select:none">index · V.T-20261130-0010</div>
 </body>
 </html>
