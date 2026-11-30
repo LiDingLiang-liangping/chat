@@ -1,0 +1,225 @@
+--- a/doudizhu.html
++++ b/doudizhu.html
+@@ -12 +12,3 @@
+-.app{width:100%;max-width:520px;display:flex;flex-direction:column;gap:10px}
++.app{width:100%;max-width:520px;min-height:calc(100vh - 32px);display:flex;flex-direction:column;gap:10px}
++#game{display:flex;flex-direction:column;gap:10px;flex:1}
++.table{flex:1}
+@@ -34 +36,3 @@
+-#joinBtn,#startNet{width:100%;padding:12px;border-radius:9px;border:none;cursor:pointer;font-size:14px;letter-spacing:2px;
++.btns{display:flex;gap:8px}
++.btns button{flex:1}
++#createRoom,#joinRoomBtn,#startNet{width:100%;padding:12px;border-radius:9px;border:none;cursor:pointer;font-size:14px;letter-spacing:2px;
+@@ -36 +40,6 @@
+-#joinBtn:disabled{opacity:.4}
++#createRoom:disabled,#joinRoomBtn:disabled,#soloBtn:disabled{opacity:.4}
++.frow{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px 12px}
++.frow span{font-size:12px;color:var(--sub);flex:0 0 auto}
++.frow input{flex:1;min-width:0;padding:9px 0;border:none;background:transparent;font-size:14px;outline:none}
++.frow:focus-within{border-color:var(--accent)}
++#soloBtn{width:100%;padding:10px;border-radius:9px;border:1px dashed var(--line);background:#fff;color:var(--sub);font-size:13px;cursor:pointer}
+@@ -50 +59 @@
+-.table{background:#fff;border:1px solid var(--line);border-radius:12px;min-height:150px;
++.table{background:#fff;flex:1;border:1px solid var(--line);border-radius:12px;min-height:150px;
+@@ -93 +102 @@
+-    <h2>候场</h2>
++    <h2>联机</h2>
+@@ -95 +104,6 @@
+-    <div class="nickrow"><span>昵称</span><input id="nick" maxlength="8" placeholder="你的昵称"></div>
++    <div class="frow"><span>房间号</span><input id="roomCode" maxlength="16" placeholder="填个房间号" value="Ddz 1"></div>
++    <div class="frow"><span>昵称</span><input id="nick" maxlength="8" placeholder="你的昵称"></div>
++    <div class="btns">
++      <button id="createRoom">创建房间</button>
++      <button id="joinRoomBtn">加入房间</button>
++    </div>
+@@ -97 +110,0 @@
+-    <button id="joinBtn">进入房间</button>
+@@ -99 +112,2 @@
+-    <p class="tip" id="lobbyTip">先到的人当房主，房主点开始后一起打</p>
++    <button id="soloBtn">单机练习（我 + 两家 AI）</button>
++    <p class="tip" id="lobbyTip">创建房间当房主，或填房间号加入；空位由 AI 顶上</p>
+@@ -121 +135 @@
+-<div id="ver">doudizhu · V.T-20261130-0010</div>
++<div id="ver">doudizhu · V.T-20261130-0120</div>
+@@ -262,4 +276 @@
+-function hashStr(s){ let h=2166136261;
+-  for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); }
+-  return (h>>>0).toString(36); }
+-function roomKey(n){ const raw=String(n||'').trim(); return 'ddz-'+hashStr(raw)+'-'+raw.length; }
++function peerIdOf(code){ return 'ddz-'+String(code||'').trim().replace(/[^0-9A-Za-z_-]/g,'-'); }
+@@ -456,0 +468,2 @@
++  $('#phase').classList.remove('hide');
++  if(!(NET.on && !NET.isHost)) $('#restart').classList.remove('hide');
+@@ -554,0 +568,2 @@
++  $('#phase').classList.add('hide');
++  $('#restart').classList.add('hide');
+@@ -557,0 +573,7 @@
++function setBusy(busy,txt){
++  ['#createRoom','#joinRoomBtn'].forEach(sel=>{ const b=$(sel); if(b) b.disabled=busy; });
++  const c=$('#createRoom'), j=$('#joinRoomBtn');
++  if(c) c.textContent=busy?'连接中…':'创建房间';
++  if(j) j.textContent=busy?'连接中…':'加入房间';
++  if(txt) $('#lobbyTip').textContent=txt;
++}
+@@ -562 +584 @@
+-    const label = row ? row.name : (s===1?'左家（AI）':'右家（AI）');
++    const label = row ? row.name : (s===0?'房主位':(s===1?'左家（AI）':'右家（AI）'));
+@@ -565 +587 @@
+-    d.innerHTML=`<b>${esc(label)}</b><span class="hi">${row?(row.id===NET.selfId?'你':'已入座'):(NET.isHost?'开局自动补 AI':'空位')}</span>`;
++    d.innerHTML=`<b>${esc(label)}</b><span class="hi">${row?(row.id===NET.selfId?'你':(row.gone?'掉线':'已入座')):(NET.on?(NET.isHost?'开局自动补 AI':'空位'):'空位')}</span>`;
+@@ -569,4 +591,7 @@
+-  $('#joinBtn').classList.toggle('hide', NET.on);
+-  $('#lobbyTip').textContent = NET.isHost
+-    ? `已入座 ${NET.lobby.length} 人，开始后空位由 AI 顶上`
+-    : (NET.on ? '等待房主开局…' : '先到的人当房主，房主点开始后一起打');
++  $('#createRoom').disabled=NET.on; $('#joinRoomBtn').disabled=NET.on;
++  if($('#soloBtn')) $('#soloBtn').disabled=NET.on;
++  const code=NET.room||($('#roomCode')?$('#roomCode').value.trim():'');
++  $('#lobbyTip').textContent = !NET.on
++    ? '创建房间当房主，或填房间号加入；空位由 AI 顶上'
++    : (NET.isHost ? `房主 · ${code} · 已入座 ${NET.lobby.filter(x=>!x.gone).length} 人，开始后空位由 AI 顶上`
++                  : (NET.dead ? '与房主断开，可刷新重进' : '已连上房主，等开局…'));
+@@ -579 +604,2 @@
+-function joinRoom(){
++function createRoom(auto){
++  const code=($('#roomCode').value||'').trim()||'Ddz 1';
+@@ -581,4 +607,4 @@
+-  NET.room=(new URLSearchParams(location.search).get('room')||'MainRoom').trim()||'MainRoom';
+-  const key=roomKey(NET.room);
+-  $('#joinBtn').disabled=true; $('#joinBtn').textContent='正在入城…';
+-  const p=new Peer(key, peerOpts());
++  NET.room=code; NET.isHost=true; NET.seat=0; NET.dead=false;
++  $('#roomName').textContent=code;
++  setBusy(true, auto?'正在进入房间…':'正在开房…');
++  const p=new Peer(peerIdOf(code), peerOpts());
+@@ -587 +613 @@
+-    NET.isHost=true; NET.selfId='host'; NET.on=true; NET.seat=0;
++    NET.selfId='host'; NET.on=true;
+@@ -590 +616,2 @@
+-    renderLobby(); toast('你成为了房主');
++    setBusy(false); renderLobby();
++    if(!auto) toast('房间已建好，把房间号发给同学');
+@@ -594,3 +621,8 @@
+-    if(t==='unavailable-id'||t==='id-taken'){ try{ p.destroy(); }catch(e){} joinAsClient(key); }
+-    else { $('#joinBtn').disabled=false; $('#joinBtn').textContent='进入房间';
+-      $('#lobbyTip').textContent='连接失败：'+(t||'网络异常')+'，可重试'; }
++    try{ p.destroy(); }catch(e){}
++    NET.on=false; NET.isHost=false;
++    if((t==='unavailable-id'||t==='id-taken')){
++      if(auto){ NET.isHost=false; startClient(code,0); return; }
++      setBusy(false,`房间「${code}」已经有人开了，点「加入房间」进去`);
++      return;
++    }
++    setBusy(false,'建房间失败：'+(t||'网络异常')+'，可以再试一次');
+@@ -599 +631,9 @@
+-function joinAsClient(key){
++function joinRoom(){
++  const code=($('#roomCode').value||'').trim()||'Ddz 1';
++  NET.myName=($('#nick').value||'').trim()||'掌柜';
++  NET.room=code; NET.isHost=false; NET.dead=false;
++  $('#roomName').textContent=code;
++  setBusy(true,'正在加入…');
++  startClient(code,0);
++}
++function startClient(code,attempt){
+@@ -603,2 +643,2 @@
+-    NET.selfId=id; NET.on=true;
+-    const c=p.connect(key,{reliable:true});
++    NET.selfId=id;
++    const c=p.connect(peerIdOf(code),{reliable:true});
+@@ -607,2 +647,5 @@
+-      c.send({t:'join', name:NET.myName});
+-      setInterval(()=>{ try{ c.send({t:'ping'}); }catch(e){} },5000);
++      NET.on=true; NET.dead=false;
++      setBusy(false);
++      try{ c.send({t:'join', name:NET.myName}); }catch(e){}
++      if(!NET.hbTimer) NET.hbTimer=setInterval(()=>{ try{ c.send({t:'ping'}); }catch(e){} },5000);
++      if(!G) $('#lobbyTip').textContent='已连上房主，等开局…';
+@@ -611 +654,13 @@
+-    c.on('close',()=>{ NET.dead=true; if(G&&!G.over) toast('与房主断开'); });
++    c.on('close',()=>{
++      NET.on=false;
++      if(!G || G.over){ NET.dead=true; return; }
++      if(attempt<2){
++        $('#lobbyTip').textContent=`与房主断开，正在重连（${attempt+1}/2）…`;
++        setTimeout(()=>{ try{ p.destroy(); }catch(e){} startClient(code,attempt+1); },3000);
++      } else {
++        NET.dead=true; setBusy(false);
++        $('#lobbyTip').textContent='与房主断开，重连失败，可刷新重进';
++        toast('与房主断开');
++      }
++    });
++    c.on('error',()=>{});
+@@ -615 +670,7 @@
+-    if(t==='peer-unavailable'){ $('#lobbyTip').textContent='房间不存在（房主可能已离开）'; $('#joinBtn').disabled=false; }
++    try{ p.destroy(); }catch(e){}
++    if(attempt<2 && (t==='network'||t==='server-error'||t==='socket-error')){
++      setTimeout(()=>startClient(code,attempt+1),2500); return;
++    }
++    setBusy(false, t==='peer-unavailable'
++      ? `房间「${code}」不存在，确认房主已创建、且房间号一致`
++      : '连接失败：'+(t||'网络异常')+'，可以再试一次');
+@@ -628 +689,3 @@
+-    if(G){ try{ conn.send({t:'busy'}); }catch(e){} return; }
++    const jn=String(d.name||'掌柜').slice(0,8);
++    if(G && !G.over){ try{ conn.send({t:'busy'}); }catch(e){} return; }
++    if(!G) NET.lobby=NET.lobby.filter(x=>!x.gone);
+@@ -633 +696 @@
+-    NET.lobby.push({id:conn.peer,name:String(d.name||'掌柜').slice(0,8),seat:free});
++    NET.lobby.push({id:conn.peer,name:jn,seat:free});
+@@ -681,0 +745,2 @@
++  NET.lobby=NET.lobby.filter(x=>!x.gone);
++  renderLobby();
+@@ -698,2 +763,12 @@
+-  if(d.t==='lobby'){ NET.lobby=d.players||[]; renderLobby(); return; }
+-  if(d.t==='busy'){ $('#lobbyTip').textContent='本局已开始，等下一局'; return; }
++  if(d.t==='lobby'){
++    NET.lobby=d.players||[]; NET.full=false;
++    if(NET.retryTimer){ clearInterval(NET.retryTimer); NET.retryTimer=0; }
++    renderLobby(); return;
++  }
++  if(d.t==='busy'){
++    $('#lobbyTip').textContent='这局已经开了，等它打完自动进来…';
++    if(!NET.retryTimer) NET.retryTimer=setInterval(()=>{
++      try{ NET.hostConn.send({t:'join', name:NET.myName}); }catch(e){}
++    },5000);
++    return;
++  }
+@@ -736 +811,3 @@
+-$('#joinBtn').onclick=joinRoom;
++$('#createRoom').onclick=()=>createRoom(false);
++$('#joinRoomBtn').onclick=joinRoom;
++$('#soloBtn').onclick=soloPlay;
+@@ -741 +818,2 @@
+-  newDeal(NET.on ? (G?G.seats:null) : null);
++  if(NET.on && NET.isHost) startNetGame();
++  else newDeal(null);
+@@ -742,0 +821,10 @@
++function soloPlay(){
++  if(NET.on && !NET.isHost){ toast('你在联机房间里'); return; }
++  NET.on=false; NET.isHost=false; NET.myName='你';
++  $('#restart').classList.remove('hide');
++  newDeal([
++    {name:'你', id:'host', ai:false},
++    {name:'左家', id:'ai1', ai:true},
++    {name:'右家', id:'ai2', ai:true}
++  ]);
++}
+@@ -747,12 +835,5 @@
+-  if(room){
+-    NET.room=room; NET.myName=nm;
+-    $('#restart').classList.add('hide');
+-    showLobby(); renderLobby();
+-  } else {
+-    NET.on=false; NET.myName='你';
+-    newDeal([
+-      {name:'你', id:'host', ai:false},
+-      {name:'左家', id:'ai1', ai:true},
+-      {name:'右家', id:'ai2', ai:true}
+-    ]);
+-  }
++  NET.myName=nm;
++  if(nm) $('#nick').value=nm;
++  if(room) $('#roomCode').value=room;
++  showLobby(); renderLobby();
++  if(room){ $('#restart').classList.add('hide'); createRoom(true); }
