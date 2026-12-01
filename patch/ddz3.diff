@@ -1,0 +1,18 @@
+--- a/doudizhu.html
++++ b/doudizhu.html
+@@ -96,2 +96,2 @@
+-  background:#fff;border:1px solid #d8d5cb;display:flex;align-items:center;justify-content:center;
+-  font-size:19px;color:#c3c0b6;box-shadow:0 2px 0 #eceae2,0 12px 20px rgba(0,0,0,.07)}
++  background:#f7f4ea;border:1px solid #d9d3c3;display:flex;align-items:center;justify-content:center;
++  font-size:19px;color:#b0a998;box-shadow:0 2px 0 #eceae2,0 12px 20px rgba(0,0,0,.07)}
+@@ -101,2 +101,2 @@
+-  background:#fff;border:1px solid #d8d5cb;display:flex;align-items:center;justify-content:center;
+-  font-size:17px;color:#c3c0b6;transition:transform .3s cubic-bezier(.35,.05,.6,1),opacity .3s ease-in;will-change:transform}
++  background:#f7f4ea;border:1px solid #d9d3c3;display:flex;align-items:center;justify-content:center;
++  font-size:17px;color:#b0a998;transition:transform .3s cubic-bezier(.35,.05,.6,1),opacity .12s ease-in .15s;will-change:transform}
+@@ -194 +194 @@
+-<div id="ver">doudizhu · V.T-20261201-2145</div>
++<div id="ver">doudizhu · V.T-20261201-2258</div>
+@@ -663 +663 @@
+-  b.querySelector('.s').textContent = G.note||G.result||'';
++  b.querySelector('.s').textContent = String(G.note||G.result||'').replace(/^(地主胜|农民胜)\s*·\s*/,'');
