@@ -411,7 +411,6 @@ function canSeeObs(){
 function updateTabs(){}
 $("setFloatBtn").onclick=()=>{const sp=$("setPanel");sp.style.display=sp.style.display==="block"?"none":"block";};
 $("setClose").onclick=()=>{$("setPanel").style.display="none";};
-$("tabObs").onclick=()=>switchTab("obs");
 
 // ================= 渲染 =================
 function renderRoster(){
@@ -517,7 +516,7 @@ function renderActions(){
   const alive=alivePlayers();
   let h="";
   if(phase==="night-wolf"){
-    if(myRole==="wolf"&&me.alive){
+    if(CAMP[myRole]==="wolf"&&me.alive){
       if(me.wolfDone)h+=`<div class="action-label">🌙 已提交击杀目标，等待其他狼人…</div>`;
       else{
         h+='<div class="action-label">🌙 狼人行动：选择击杀目标</div><div class="act-row">';
@@ -561,7 +560,7 @@ function renderActions(){
         h+='<div class="act-row">'+(me.saveDone
           ?'<button disabled>解药已决定</button>'
           :(window._noKill
-            ?'<button disabled>空刀，无法使用解药</button>'
+            ?'<button disabled>空刀，无需使用解药</button><button data-act="witchnosave" data-id="">不使用解药</button>'
             :'<button data-act="witchsave" data-id="">使用解药救人</button><button data-act="witchnosave" data-id="">不使用解药</button>'))+'</div>';
       }else h+='<div class="mut">解药已用完</div>';
       if(me.poison){
@@ -652,6 +651,7 @@ function syncPublic(){
   // 主机本地应用
   players=pub.players.map(p=>{const old=players.find(o=>o.id===p.id)||{};return{...old,...p};});
   deadList=pub.dead;
+  myPlayer=players.find(p=>p.id===meId)||myPlayer;
   renderStats();renderRoster();updateMyState();updateTabs();
   syncGod();
 }
@@ -673,15 +673,18 @@ function renderGod(list){
 }
 function godLog(t){godHistory.push(t);syncGod();}
 function killPlayer(p,cause){
-  if(!p.alive)return;
-  p.alive=false;
-  deadList.push({name:p.name,role:p.role,cause});
-  announce(`☠ ${p.name}（${ROLE_NAMES[p.role]}）死于：${cause}`,"player");
+  if(!p)return;
+  const cur=players.find(x=>x.id===p.id)||p;   // syncPublic rebuilds players
+  if(!cur.alive)return;
+  cur.alive=false;
+  deadList.push({name:cur.name,role:cur.role,cause});
+  announce(`☠ ${cur.name}（${ROLE_NAMES[cur.role]}）死于：${cause}`,"player");
   syncPublic();
+  myPlayer=players.find(x=>x.id===meId)||myPlayer;
 }
 function checkWin(){
-  const w=players.filter(p=>p.alive&&p.role==="wolf").length;
-  const g=players.filter(p=>p.alive&&p.role!=="wolf").length;
+  const w=players.filter(p=>p.alive&&CAMP[p.role]==="wolf").length;
+  const g=players.filter(p=>p.alive&&CAMP[p.role]!=="wolf").length;
   if(w===0)return"good";
   if(w>=g)return"wolf";
   return null;
@@ -856,10 +859,10 @@ function handleAct(from,msg){
     return;
   }
   if(!p||!p.alive)return;
-  if(phase==="night-wolf"&&msg.act==="wolfkill"&&p.role==="wolf"){
+  if(phase==="night-wolf"&&msg.act==="wolfkill"&&CAMP[p.role]==="wolf"){
     if(p.wolfDone)return;
     const t=msg.target?players.find(x=>x.id===msg.target):null;
-    if(t&&(!t.alive||t.role==="wolf"))return;
+    if(t&&(!t.alive||CAMP[t.role]==="wolf"))return;
     p.wolfDone=true;p.killTarget=msg.target||null;
     godLog(`🐺 ${p.name} 指定击杀 ${t?t.name:"空刀"}`);
     if(wolfPlayers().every(w=>w.wolfDone))afterWolfPhase();
@@ -883,14 +886,14 @@ function handleAct(from,msg){
     godLog(`👑 ${p.name} 自爆带走了 ${t.name}`);
     announce(`👑 ${p.name} 自爆，带走了 ${t.name}！当晚直接结算。`);
     if(t.role==="hunter"){setTimeout(()=>gunPhase(t.id,"被白狼王自爆带走"),400);return;}
-    setTimeout(()=>{const w=checkWin();if(w)endGame(w);else resolveNight();},400);
+    setTimeout(()=>{const w=checkWin();if(w)endGame(w);else{announce("☀️ 天亮了（白狼王自爆，夜晚直接结束）。");startDaySpeak();}},400);
   }else if(phase==="night-seer"&&msg.act==="seer"&&p.role==="seer"){
     if(p.seerDone||p.seerChecksUsed>=SEER_MAX_CHECKS)return;
     const t=players.find(x=>x.id===msg.target);
     if(!t||!t.alive)return;
     p.seerChecksUsed++;p.seerDone=true;
-    sendTo(from,{type:"seerResult",name:t.name,isWolf:t.role==="wolf"});
-    godLog(`🔮 ${p.name} 查验 ${t.name}（${t.role==="wolf"?"狼":"好人"}）`);
+    sendTo(from,{type:"seerResult",name:t.name,isWolf:CAMP[t.role]==="wolf"});
+    godLog(`🔮 ${p.name} 查验 ${t.name}（${CAMP[t.role]==="wolf"?"狼":"好人"}）`);
     const seer=p;
     if(seer.seerDone)afterSeerPhase();
   }else if(phase==="night-witch"&&p.role==="witch"){
@@ -965,6 +968,7 @@ function localHandle(msg){
   }else if(msg.type==="publicStats"){
     counts=msg.counts;deadList=msg.dead;
     players=(msg.players||[]).map(p=>{const old=players.find(o=>o.id===p.id)||{};return{...old,...p};});
+    myPlayer=players.find(p=>p.id===meId)||myPlayer;
     renderStats();renderRoster();updateMyState();updateTabs();
   }else if(msg.type==="confirmStart"){
     myConfirmed=false;
@@ -991,7 +995,7 @@ function localHandle(msg){
       $("myRoleName").textContent=ROLE_NAMES[myRole];
       $("myRoleName").className="role-name "+(CAMP[myRole]==="wolf"?"camp-wolf":"camp-good");
       $("roleTip").textContent=ROLE_TIPS[myRole];
-      $("teamMate").textContent=myRole==="wolf"?"你的狼队友："+(msg.wolves||[]).filter(n=>n!==myName).join("、"):"";
+      $("teamMate").textContent=CAMP[myRole]==="wolf"?"你的狼队友："+(msg.wolves||[]).filter(n=>n!==myName).join("、"):"";
       $("revealCard").style.display="none";
     }else{
       isSpectator=true;
@@ -1505,6 +1509,6 @@ if(qRoom&&qName){
 }
 </script>
 <!-- VersionInformation||版本信息 -->
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#999;z-index:50;pointer-events:none;user-select:none">wolf · V.T-20261117-2058</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#999;z-index:50;pointer-events:none;user-select:none">wolf · V.T-20261203-1331</div>
 </body>
 </html>
