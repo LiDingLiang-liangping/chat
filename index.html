@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>P2P 小站（MainRoom 中枢 · #画板 #狼人杀 #世界 #五子棋 #CS #大富翁 #斗地主）</title>
+<title>P2P 小站（MainRoom 中枢 · #小游戏大全）</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 body{padding:12px;max-width:980px;margin:0 auto;background:#f6f7f9}
@@ -58,6 +58,7 @@ a.go-link{color:#8b4513;text-decoration:underline;font-weight:bold}
 a.cs-link{color:#5b2c87;text-decoration:underline;font-weight:bold}
 a.mono-link{color:#9a6b12;text-decoration:underline;font-weight:bold}
 a.ddz-link{color:#9a6b12;text-decoration:underline;font-weight:bold}
+a.hub-link{color:#0066cc;text-decoration:underline;font-weight:bold}
 a:hover{color:#dd3333}
 #inputArea{display:flex;gap:8px}
 #msgInput{flex:1;padding:9px;font-size:16px;border:1px solid #bbb;border-radius:6px}
@@ -160,10 +161,10 @@ small.hint{color:#7f95bd}
 
 <div id="chatBox"></div>
 <div id="inputArea">
-  <input id="msgInput" placeholder="输入消息，含 #画板 #狼人杀 #世界 #五子棋 #CS #大富翁 #斗地主 会生成链接" data-enph="Message (#board #wolf #world #go #cs #monopoly #doudizhu make links)" />
+  <input id="msgInput" placeholder="输入消息，含 #小游戏大全 会生成入口" data-enph="Message (#games opens the game hub)" />
   <button id="sendBtn" data-en="Send">发送</button>
 </div>
-<small class="hint" data-en="Tip: send #board #wolf #world #go #cs #monopoly #doudizhu to generate room links.">💡 发送 <b>#画板</b>、<b>#狼人杀</b>、<b>#世界</b>、<b>#五子棋</b>、<b>#CS</b>、<b>#大富翁</b>、<b>#斗地主</b> 生成链接，链接自动跟随当前主房间。主机可点「挂机」挂起界面保活；主机掉线后，第一个进房的人会接任主机。</small>
+<small class="hint" data-en="Tip: send #games to open the hub; pick a game there.">💡 发送 <b>#小游戏大全</b> 生成入口，点进去再挑游戏（房间号与昵称自动带过去）。其他 # 号不再生成链接。主机可点「挂机」挂起界面保活；主机掉线后，第一个进房的人会接任主机。</small>
 
 <div id="memMenu"><div class="mmTitle"></div></div>
 
@@ -385,21 +386,9 @@ function currentRoom(){
 function renderLinks(text){
   const nameQ=encodeURIComponent(myName||"匿名");
   const rid=encodeURIComponent(currentRoom());
-  const boardUrl=`board.html?room=${rid}-draw&name=${nameQ}`;
-  const wolfUrl=`wolf.html?room=${rid}&name=${nameQ}`;
-  const worldUrl=`world_new/index.html?room=${rid}-world&name=${nameQ}`;
-  const goUrl=`go.html?room=${rid}&name=${nameQ}`;
-  const csUrl=`cs.html?room=${rid}&name=${nameQ}`;
-  const monoUrl=`monopoly.html?room=${rid}&name=${nameQ}`;
-  const ddzUrl=`doudizhu.html?room=${rid}&name=${nameQ}`;
+  const hubUrl=`games.html?room=${rid}&name=${nameQ}`;
   let out=esc(text);
-  out=out.replace(/#画板|#board/g,`<a target="_blank" class="board-link" href="${boardUrl}">#画板</a>`);
-  out=out.replace(/#狼人杀|#wolf/g,`<a target="_blank" class="wolf-link" href="${wolfUrl}">#狼人杀</a>`);
-  out=out.replace(/#世界|#world/g,`<a target="_blank" class="world-link" href="${worldUrl}">#世界</a>`);
-  out=out.replace(/#五子棋|#go\b/g,`<a target="_blank" class="go-link" href="${goUrl}">#五子棋</a>`);
-  out=out.replace(/#CS|#cs\b/g,`<a target="_blank" class="cs-link" href="${csUrl}">#CS</a>`);
-  out=out.replace(/#大富翁|#monopoly\b/gi,`<a target="_blank" class="mono-link" href="${monoUrl}">#大富翁</a>`);
-  out=out.replace(/#斗地主|#doudizhu\b/gi,`<a target="_blank" class="ddz-link" href="${ddzUrl}">#斗地主</a>`);
+  out=out.replace(/#小游戏大全|#小游戏|#games\b/gi,`<a target="_blank" class="hub-link" href="${hubUrl}">#小游戏大全</a>`);
   return out;
 }
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
