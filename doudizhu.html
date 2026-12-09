@@ -226,6 +226,27 @@ body.dealing #hand{opacity:0}
 .cardrow .card{width:32px;height:44px;font-size:14px;cursor:default}
 .cardrow .card.sm{font-size:9px}
 
+/* ===== 回合倒计时 ===== */
+#cdPill{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:52;pointer-events:none;
+  background:rgba(34,38,42,.86);color:#fff;font-size:11.5px;letter-spacing:1px;padding:5px 13px;
+  border-radius:20px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+#cdPill b{font-size:13px;font-variant-numeric:tabular-nums}
+#cdPill.mine{background:rgba(47,107,88,.92)}
+#cdPill.hide{display:none}
+#cdBig{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);z-index:68;pointer-events:none;
+  text-align:center;opacity:0;transition:opacity .14s}
+#cdBig .plate{width:170px;height:170px;border-radius:50%;margin:0 auto;
+  background:rgba(255,255,255,.92);box-shadow:0 10px 36px rgba(20,45,32,.18),0 0 0 1px rgba(47,139,98,.16);
+  display:flex;align-items:center;justify-content:center}
+#cdBig.on{opacity:1}
+#cdBig .n{font-size:96px;font-weight:800;line-height:1;color:var(--accent);
+  text-shadow:0 8px 26px rgba(47,139,98,.30);font-variant-numeric:tabular-nums}
+#cdBig .t{font-size:13px;letter-spacing:6px;color:var(--accent);margin-top:4px}
+#cdBig.urgent .n{color:#d9533d;text-shadow:0 8px 26px rgba(217,83,61,.32)}
+#cdBig.urgent .t{color:#d9533d}
+#cdBig.pop .n{animation:cdPop .34s ease-out}
+@keyframes cdPop{0%{transform:scale(1.55);opacity:.15}100%{transform:none;opacity:1}}
+
 /* ===== 聊天列表 ===== */
 #chatPanel .ttl{display:flex;align-items:center;gap:6px}
 #chatPanel .ttl i{font-style:normal;margin-left:auto;font-size:10px;color:#b6b4ab}
@@ -311,6 +332,8 @@ body.dealing #hand{opacity:0}
   </div>
 </div>
 <div id="turnGlow"></div>
+<div id="cdPill" class="hide"><span class="who">—</span> <b>30</b> s</div>
+<div id="cdBig"><div class="plate"><div class="n">3</div></div><div class="t">抢地主</div></div>
 <div id="specModal" class="hide">
   <div class="box">
     <div class="sb-top"><b id="specTitle">—</b><button id="specClose">关闭</button></div>
@@ -318,7 +341,7 @@ body.dealing #hand{opacity:0}
     <p class="tip" id="specTip">旁观别人的牌局，你自己的座位不受影响</p>
   </div>
 </div>
-<div id="ver">doudizhu · V.HALL-20261208b</div>
+<div id="ver">doudizhu · V.HALL-20261209</div>
 <div class="toast" id="toast"></div>
 <div id="dealLayer"></div>
 <div id="winBanner"><div class="t"></div><div class="s"></div></div>
@@ -336,6 +359,8 @@ body.dealing #hand{opacity:0}
 const LBL={3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K',14:'A',15:'2',16:'小王',17:'大王'};
 const $=s=>document.querySelector(s);
 const HALL_ID='ddz-hall-v2';
+/* 思考时限（秒）：叫牌 30 秒，出牌 30 秒，抢地主只有 3 秒（贴脸倒计时） */
+const BID_SEC=30, PLAY_SEC=30, ROB_SEC=3;
 
 /* 房间号 → 端点：先归一化再哈希，绝不靠字符过滤（那样会把不同房间撞成同一个） */
 function normCode(c){return String(c==null?'':c).replace(/\s+/g,' ').trim().toLowerCase();}
@@ -980,9 +1005,12 @@ function onClientMsg(d){
   if(d.t==='ask'){
     if(!G) return;
     G.waitingSeat=MY.seat; G.waitKind=d.kind;
+    if(d.canRob!=null) G.canRob=!!d.canRob;
+    if(d.left!=null) G.waitLeft=d.left;
     if(d.last) G.last={seat:d.last.seat,p:d.last.p,cards:(d.last.cards||[]).map(c=>({r:c.r,id:-1}))};
     G.sel.clear(); render(); return;
   }
+  if(d.t==='left'){ if(G){ G.waitLeft=d.left; renderCountdown(); } return; }
   if(d.t==='chat'){ showBubble(d.seat,d.text,d.big); logChat(d.seat,d.text,d.big?'emoji':'say'); return; }
   if(d.t==='wantHands'){
     if(G && G.hands && G.hands[G.mySeat] && NET.hostConn){
@@ -996,7 +1024,7 @@ function onClientMsg(d){
 function emptyG(seat){
   return {seats:[],hands:[[],[],[]],counts:[17,17,17],bottom:[],landlord:-1,turn:0,last:null,passes:0,
     phase:'bid',over:false,result:'',mySeat:seat>=0?seat:0,bottomShown:false,note:'',sel:new Set(),
-    waitingSeat:-1,waitKind:'',playSeq:0,dealId:0,playCount:[0,0,0],spring:'',_loop:false,_resuming:false};
+    waitingSeat:-1,waitKind:'',waitLeft:0,canRob:false,playSeq:0,dealId:0,playCount:[0,0,0],spring:'',_loop:false,_resuming:false};
 }
 function applyState(d){
   if(!G) G=emptyG(MY.seat>=0?MY.seat:0);
@@ -1010,6 +1038,7 @@ function applyState(d){
   G.bottom=(d.bottom||[]).map(c=>({r:c.r}));
   G.bottomShown=!!(d.bottom&&d.bottom.length);
   G.waitingSeat=d.waiting; G.waitKind=d.waitKind;
+  G.waitLeft=d.waitLeft||0; G.canRob=!!d.canRob;
   if(typeof d.playSeq==='number') G.playSeq=d.playSeq;
   if(d.deal) G.dealId=d.deal;
   if(d.spring!==undefined) G.spring=d.spring||'';
@@ -1023,8 +1052,9 @@ function makeGame(seats){
   const deck=shuffle(newDeck());
   G={ seats, hands:[[],[],[]], counts:[17,17,17], bottom:[], landlord:-1, turn:0, last:null, passes:0,
       phase:'bid', bidStart:Math.floor(Math.random()*3), bidCount:0, over:false, result:'',
+      waitLeft:0, canRob:false, tick:null,
       mySeat:Math.max(0,seats.findIndex(s=>s.id===meId)), bottomShown:false, note:'发牌中', sel:new Set(),
-      waitingSeat:-1, waitKind:'', playSeq:0, dealId:Date.now()+Math.random(), playCount:[0,0,0],
+      waitingSeat:-1, waitKind:'', waitLeft:0, canRob:false, playSeq:0, dealId:Date.now()+Math.random(), playCount:[0,0,0],
       spring:'', _loop:false, _resuming:false };
   for(let i=0;i<51;i++) G.hands[i%3].push(deck[i]);
   G.bottom=deck.slice(51);
@@ -1041,24 +1071,29 @@ async function newDeal(seats){
   const b=$('#winBanner'); if(b) b.classList.remove('on');
   makeGame(seats);
   render(); sync();
-  let landlord=-1;
+  let landlord=-1, firstCaller=-1;
+  // 一圈三家依次表态：没人要时是「叫 / 不叫」，已经有人要了就变成「抢 / 不抢」，
+  // 最后喊的那个人当地主；一圈全不要就重新发牌。
   for(let i=0;i<3;i++){
     const seat=(G.bidStart+i)%3;
-    G.phase='bid'; G.turn=seat; G.note=`${seatName(seat)} 叫地主`; sync();
-    const call=await askBid(seat);
-    if(call){ landlord=seat; break; }
+    G.phase='bid'; G.turn=seat; G.canRob=(landlord>=0);
+    G.note=(G.canRob?'抢地主 · ':'叫地主 · ')+seatName(seat);
+    sync();
+    const yes=await askBid(seat);
+    if(yes){ if(landlord<0) firstCaller=seat; landlord=seat; }
     G.bidCount++;
   }
+  G.canRob=false;
   if(landlord<0){ G.note='三家都不叫，重新发牌'; G.waitingSeat=-1; sync(); await sleep(1200); return newDeal(seats); }
-  setLandlord(landlord);
+  setLandlord(landlord, landlord!==firstCaller);
   runTurns();
 }
-function setLandlord(seat){
+function setLandlord(seat,robbed){
   G.landlord=seat;
   G.hands[seat].push(...G.bottom); G.hands[seat].sort(byRank);
   G.counts[seat]=G.hands[seat].length;
   G.bottomShown=true; G.phase='play'; G.turn=seat; G.last=null; G.passes=0;
-  G.note=`${seatName(seat)} 叫地主，拿到底牌`;
+  G.note=`${seatName(seat)} ${robbed?'抢':'叫'}地主，拿到底牌`;
   sync();
 }
 function aiBidWant(seat){
@@ -1085,53 +1120,70 @@ function aiPlay(seat){
   return {type:'play', ids:cs.map(c=>c.id)};
 }
 
-/* 问一手：AI / 自己 / 远端 */
+/* 等一手：本地点击 / 远端消息 / 超时，三路都收口到同一个 finish */
+function waitFor(seat,kind){
+  const sec = kind==='bid' ? (G.canRob?ROB_SEC:BID_SEC) : PLAY_SEC;
+  const sid = G.seats[seat].id;
+  return new Promise(res=>{
+    let finished=false;
+    const finish=v=>{
+      if(finished) return;
+      finished=true;
+      if(G.tick){ clearInterval(G.tick); G.tick=null; }
+      if(localResolve===finish) localResolve=null;
+      if(NET.remote && NET.remote.seat===seat && NET.remote.kind===kind) NET.remote=null;
+      G.waitingSeat=-1; G.waitKind=''; G.waitLeft=0;
+      renderCountdown();
+      res(v);
+    };
+    const fallback=()=> kind==='bid' ? {bid:false} : aiPlay(seat);   // 超时：不叫 / 交给 AI 出一手
+    G.waitingSeat=seat; G.waitKind=kind; G.waitLeft=sec;
+    const end=Date.now()+sec*1000;
+    if(G.tick) clearInterval(G.tick);
+    G.tick=setInterval(()=>{
+      const left=Math.max(0,Math.ceil((end-Date.now())/1000));
+      if(left!==G.waitLeft){
+        G.waitLeft=left;
+        render(); renderCountdown();
+        if(NET.isHost) NET.conns.forEach(c=>{ try{ c.send({t:'left',left}); }catch(e){} });
+      }
+      if(left<=0){
+        G.note=`${seatName(seat)} 超时，自动${kind==='bid'?(G.canRob?'不抢':'不叫'):'不出'}`;
+        finish(fallback());
+      }
+    },200);
+    if(sid===meId){
+      localResolve=finish;
+    } else {
+      const conn=NET.conns.get(sid);
+      if(!conn||!conn.open){
+        seatGone(sid);
+        finish(kind==='bid'?{bid:aiBidWant(seat)}:aiPlay(seat));
+        return;
+      }
+      NET.remote={seat,kind,resolve:finish};
+      try{
+        conn.send({t:'ask',kind,canPass:!!G.last,canRob:!!G.canRob,left:sec,
+          last:G.last?{seat:G.last.seat,p:G.last.p,cards:(G.last.cards||[]).map(c=>({r:c.r}))}:null,note:G.note});
+      }catch(e){ finish(fallback()); return; }
+    }
+    sync();
+  });
+}
 function askBid(seat){
-  // 统一成 true/false 再交给调用方：来源有三种（AI / 自己点 / 远端），
-  // 远端和本地回的是一整个动作对象 {bid:true|false}，对象永远是真值，
-  // 所以必须在这里归一化，否则「不叫」会被当成「叫」。
-  const norm=v=>(v===true)||!!(v&&v.bid===true);
-  let q;
-  if(G.seats[seat].ai) q=sleep(650).then(()=>aiBidWant(seat));
-  else if(G.seats[seat].id===meId) q=new Promise(res=>{ localResolve=res; G.waitingSeat=seat; G.waitKind='bid'; render(); });
-  else q=remoteAsk(seat,'bid');
-  return Promise.resolve(q).then(norm);
+  if(G.seats[seat].ai) return sleep(650).then(()=>aiBidWant(seat));
+  // 统一成 true/false 再交给调用方：远端和本地回的是整个动作对象 {bid:true|false}，
+  // 对象永远是真值，不归一化的话「不叫」会被当成「叫」。
+  return waitFor(seat,'bid').then(v=>(v===true)||!!(v&&v.bid===true));
 }
 function askPlay(seat){
   if(G.seats[seat].ai) return sleep(650).then(()=>aiPlay(seat));
-  if(G.seats[seat].id===meId){
-    return new Promise(res=>{ localResolve=res; G.waitingSeat=seat; G.waitKind='play'; render(); });
-  }
-  return remoteAsk(seat,'play');
-}
-function remoteAsk(seat,kind){
-  const conn=NET.conns.get(G.seats[seat].id);
-  if(!conn||!conn.open){
-    seatGone(G.seats[seat].id);
-    return kind==='bid' ? Promise.resolve(aiBidWant(seat)) : sleep(500).then(()=>aiPlay(seat));
-  }
-  return new Promise(res=>{
-    const fallback=()=>res(kind==='bid'?false:aiPlay(seat));
-    NET.remote={seat,kind,resolve:res};
-    G.waitingSeat=seat; G.waitKind=kind; sync();
-    try{
-      conn.send({t:'ask',kind,canPass:!!G.last,
-        last:G.last?{seat:G.last.seat,p:G.last.p,cards:(G.last.cards||[]).map(c=>({r:c.r}))}:null,note:G.note});
-    }catch(e){ NET.remote=null; fallback(); return; }
-    clearTimeout(NET.remoteTimer);
-    NET.remoteTimer=setTimeout(()=>{
-      if(NET.remote && NET.remote.seat===seat){
-        NET.remote=null; G.note=`${seatName(seat)} 超时，AI 代打`; G.waitingSeat=-1;
-        fallback();
-      }
-    },40000);
-  });
+  return waitFor(seat,'play');
 }
 function answerLocal(act){
   if(!localResolve) return;
-  const r=localResolve; localResolve=null;
-  G.waitingSeat=-1; G.waitKind='';
-  r(act);
+  const fn=localResolve; localResolve=null;
+  fn(act);
 }
 
 /* 回合循环（只有房主跑） */
@@ -1207,7 +1259,7 @@ function pubState(){
   return { t:'state', started:true,
     seats:G.seats.map((s,i)=>({name:s.name,ai:!!s.ai,id:s.id,count:G.counts[i],landlord:G.landlord===i})),
     turn:G.turn, phase:G.phase, over:G.over, note:G.note, result:G.result,
-    waiting:G.waitingSeat, waitKind:G.waitKind,
+    waiting:G.waitingSeat, waitKind:G.waitKind, waitLeft:G.waitLeft||0, canRob:!!G.canRob,
     last:G.last?{seat:G.last.seat,p:G.last.p,cards:(G.last.cards||[]).map(c=>({r:c.r}))}:null,
     bottom:G.bottomShown?G.bottom.map(c=>({r:c.r})):[],
     playSeq:G.playSeq, deal:G.dealId, spring:G.spring };
@@ -1304,6 +1356,36 @@ function renderRoom(){
   if(MY.spec){ $('#startBtn').disabled=true; $('#startBtn').textContent='观战中'; }
 }
 
+/* 倒计时显示：常驻小胶囊看秒数，最后 3 秒（含整个抢地主阶段）弹贴脸大数字 */
+function renderCountdown(){
+  const pill=$('#cdPill'), big=$('#cdBig');
+  if(!pill||!big) return;
+  const live=!!(G && !G.over && G.waitingSeat>=0 && G.waitLeft>0);
+  if(!live){ pill.classList.add('hide'); big.classList.remove('on'); return; }
+  const mine=(G.waitingSeat===G.mySeat)&&!MY.spec;
+  const isBid=G.phase==='bid';
+  const rob=isBid&&G.canRob;
+  const lbl=rob?'抢地主':(isBid?'叫牌':'出牌');
+  pill.classList.remove('hide');
+  const acts=$('#acts');
+  if(acts && !acts.classList.contains('hide')){
+    pill.style.bottom=Math.max(10, window.innerHeight-acts.getBoundingClientRect().top+8)+'px';
+  } else { pill.style.bottom='26px'; }
+  pill.classList.toggle('mine',mine);
+  pill.querySelector('.who').textContent=(mine?'轮到你 · ':(seatName(G.waitingSeat)+' · '))+lbl;
+  pill.querySelector('b').textContent=G.waitLeft;
+  const face=mine && G.waitLeft<=3;
+  big.classList.toggle('on',face);
+  big.classList.toggle('urgent',face && G.waitLeft<=2);
+  if(face){
+    big.querySelector('.t').textContent=lbl;
+    const n=big.querySelector('.n');
+    if(n.textContent!==String(G.waitLeft)){
+      n.textContent=G.waitLeft;
+      big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop');
+    }
+  }
+}
 function render(){
   if(!G) return;
   if(!$('#room').classList.contains('hide')) showPanel('game');   // 开局只走 render() 时也要把候场面板收起来
@@ -1312,12 +1394,12 @@ function render(){
   $('#againBtn').classList.toggle('hide', !(G.over && MY.host && !MY.spec));
   if(G.dealId && G.dealId!==lastDealId){ lastDealId=G.dealId; if(!G.over) playDealAnim(); }
   renderFoes(); renderHand(); renderPlayed(); renderBottom(); renderActs();
-  renderTurnCue(); queueLive();
-  $('#phase').textContent = G.over?'已结束':(G.phase==='bid'?'叫地主':`${seatName(G.turn)} 出牌`);
+  renderTurnCue(); renderCountdown(); queueLive();
+  $('#phase').textContent = G.over?'已结束':(G.phase==='bid'?(G.canRob?'抢地主':'叫地主'):`${seatName(G.turn)} 出牌`);
   const me=G.mySeat;
   if(MY.spec){ tipEl.textContent='观战中 · '+(G.over?(G.result||'本局结束'):(G.note||'')); return; }
   tipEl.textContent = G.over ? (G.result||'本局结束')
-    : (G.waitingSeat===me ? (G.waitKind==='bid'?'轮到你叫地主':'轮到你，选牌或点提示') : (G.note||''));
+    : (G.waitingSeat===me ? (G.waitKind==='bid'?(G.canRob?'轮到你抢地主':'轮到你叫地主'):'轮到你，选牌或点提示') : (G.note||''));
 }
 function renderFoes(){
   const me=G.mySeat, L=(me+1)%3, R=(me+2)%3;
@@ -1367,7 +1449,8 @@ function renderBottom(){
 function renderActs(){
   const my=G.mySeat, mine=!G.over && !MY.spec && G.waitingSeat===my;
   if(G.phase==='bid'){
-    btnPlay.textContent='叫地主'; btnPass.textContent='不叫';
+    const rob=!!G.canRob;
+    btnPlay.textContent=rob?'抢地主':'叫地主'; btnPass.textContent=rob?'不抢':'不叫';
     btnPlay.disabled=!mine; btnPass.disabled=!mine;
   } else {
     btnPlay.textContent='出牌'; btnPass.textContent='不出';
@@ -1650,9 +1733,11 @@ function leaveRoom(){
   if(NET.hostConn){ try{NET.hostConn.close();}catch(e){} NET.hostConn=null; }
   stepDown();
   HALL.state=null; MY.seat=-1; MY.spec=false; MY.room=''; NET.room=''; NET.hostKey='';
+  if(G && G.tick){ clearInterval(G.tick); }
   G=null; localResolve=null; NET.remote=null;
   $('#winBanner').classList.remove('on');
   $('#turnGlow').classList.remove('on');
+  $('#cdPill').classList.add('hide'); $('#cdBig').classList.remove('on');
   $('#specModal').classList.add('hide'); specCode='';
   const lb=$('#chatLog'); if(lb) lb.innerHTML='<div class="empty-log">还没有人说话</div>';
   renderAll();
