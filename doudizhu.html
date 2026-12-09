@@ -1087,11 +1087,15 @@ function aiPlay(seat){
 
 /* 问一手：AI / 自己 / 远端 */
 function askBid(seat){
-  if(G.seats[seat].ai) return sleep(650).then(()=>aiBidWant(seat));
-  if(G.seats[seat].id===meId){
-    return new Promise(res=>{ localResolve=res; G.waitingSeat=seat; G.waitKind='bid'; render(); });
-  }
-  return remoteAsk(seat,'bid');
+  // 统一成 true/false 再交给调用方：来源有三种（AI / 自己点 / 远端），
+  // 远端和本地回的是一整个动作对象 {bid:true|false}，对象永远是真值，
+  // 所以必须在这里归一化，否则「不叫」会被当成「叫」。
+  const norm=v=>(v===true)||!!(v&&v.bid===true);
+  let q;
+  if(G.seats[seat].ai) q=sleep(650).then(()=>aiBidWant(seat));
+  else if(G.seats[seat].id===meId) q=new Promise(res=>{ localResolve=res; G.waitingSeat=seat; G.waitKind='bid'; render(); });
+  else q=remoteAsk(seat,'bid');
+  return Promise.resolve(q).then(norm);
 }
 function askPlay(seat){
   if(G.seats[seat].ai) return sleep(650).then(()=>aiPlay(seat));
