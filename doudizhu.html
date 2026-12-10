@@ -11,8 +11,8 @@ body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"
   min-height:100vh;display:flex;justify-content:center;padding:12px 10px 20px}
 .app{width:100%;max-width:520px;min-height:calc(100vh - 32px);display:flex;flex-direction:column;gap:10px}
 #game{display:flex;flex-direction:column;gap:10px;flex:1}
-.head{display:flex;align-items:center;gap:8px}
-.head h1{font-size:17px;font-weight:600;letter-spacing:5px}
+.head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;row-gap:6px}
+.head h1{font-size:17px;font-weight:600;letter-spacing:5px;white-space:nowrap}
 .head .sp{flex:1}
 .badge{font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:20px;padding:3px 10px;background:#fff}
 .head button{font-size:11px;padding:4px 10px;border-radius:20px;border:1px solid var(--line);background:#fff;color:var(--sub)}
@@ -247,6 +247,39 @@ body.dealing #hand{opacity:0}
 #cdBig.pop .n{animation:cdPop .34s ease-out}
 @keyframes cdPop{0%{transform:scale(1.55);opacity:.15}100%{transform:none;opacity:1}}
 
+/* ===== 积分 / 下注 / 结算 ===== */
+#walletTag{background:rgba(47,107,88,.08);border-color:rgba(47,107,88,.22);color:var(--accent);
+  font-variant-numeric:tabular-nums}
+#betModal,#settle{position:fixed;inset:0;z-index:86;background:rgba(22,25,27,.45);display:flex;
+  align-items:center;justify-content:center;padding:16px;animation:bubIn .14s ease-out}
+#betModal .box,#settle .box{background:#fff;border-radius:16px;width:min(370px,94vw);padding:16px;
+  display:flex;flex-direction:column;gap:11px;box-shadow:0 20px 50px rgba(0,0,0,.22)}
+#betModal .bh,#settle .sh{display:flex;align-items:baseline;gap:8px;font-size:15px;font-weight:600;letter-spacing:1px}
+#betModal .bh em{margin-left:auto;font-style:normal;font-size:12px;font-weight:500;color:var(--accent);
+  font-variant-numeric:tabular-nums}
+#betModal .bsub{font-size:11.5px;color:var(--sub);line-height:1.55}
+.bdir{display:flex;gap:8px}
+.bdir button{flex:1;padding:11px;border-radius:10px;border:1px solid var(--line);background:#fff;
+  font-size:13.5px;letter-spacing:2px;cursor:pointer;color:var(--ink)}
+.bdir button.on{background:rgba(47,107,88,.09);border-color:var(--accent);color:var(--accent);font-weight:600}
+.bdir button.on.neg{background:rgba(217,83,61,.09);border-color:#d9533d;color:#d9533d}
+.bamt{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.bamt button{padding:9px 0;border-radius:9px;border:1px solid var(--line);
+  background:#fff;font-size:13px;cursor:pointer;font-variant-numeric:tabular-nums}
+.bamt button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.bamt button:disabled{opacity:.35;cursor:default}
+#betOdds{font-size:11.5px;color:var(--sub);line-height:1.6;background:var(--soft);border-radius:9px;padding:8px 10px}
+#betGo{padding:12px;border-radius:10px;border:none;background:var(--ink);color:#fff;font-size:14px;letter-spacing:3px}
+.srow{display:flex;align-items:center;font-size:13px;color:var(--sub)}
+.srow b{margin-left:auto;font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}
+.srow.big b{font-size:22px;letter-spacing:0}
+.srow.big b.up{color:var(--green)}
+.srow.big b.down{color:#d9533d}
+#settleOk{padding:11px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:13.5px;letter-spacing:2px}
+#ptFloat{position:fixed;z-index:66;pointer-events:none;font-size:15px;font-weight:700;color:var(--accent);
+  font-variant-numeric:tabular-nums;text-shadow:0 2px 10px rgba(255,255,255,.9)}
+#ptFloat.neg{color:#b5533d}
+
 /* ===== 聊天列表 ===== */
 #chatPanel .ttl{display:flex;align-items:center;gap:6px}
 #chatPanel .ttl i{font-style:normal;margin-left:auto;font-size:10px;color:#b6b4ab}
@@ -270,6 +303,7 @@ body.dealing #hand{opacity:0}
 <div class="app">
   <div class="head">
     <h1>斗地主</h1><span class="sp"></span>
+    <span class="badge" id="walletTag">积分 1000</span>
     <span class="badge" id="phase">大厅</span>
     <button id="againBtn" class="hide">再来一局</button>
     <button id="chatFab" title="说点什么">💬</button>
@@ -334,6 +368,31 @@ body.dealing #hand{opacity:0}
 <div id="turnGlow"></div>
 <div id="cdPill" class="hide"><span class="who">—</span> <b>30</b> s</div>
 <div id="cdBig"><div class="plate"><div class="n">3</div></div><div class="t">抢地主</div></div>
+<div id="betModal" class="hide">
+  <div class="box">
+    <div class="bh">本局下注 <em id="betBal">积分 1000</em></div>
+    <p class="bsub">发牌前先押方向：押「我赢」或「我输」。猜中按赔率拿分，猜错按注扣分。另外每出一手牌都会算牌技分，局末一起结算。</p>
+    <div class="bdir">
+      <button id="betWin" class="on">押我赢</button>
+      <button id="betLose">押我输</button>
+    </div>
+    <div class="bamt" id="betAmts"></div>
+    <p id="betOdds">—</p>
+    <button id="betGo">开始发牌</button>
+  </div>
+</div>
+<div id="settle" class="hide">
+  <div class="box">
+    <div class="sh" id="settleTitle">本局结算</div>
+    <div class="srow"><span>赌注</span><b id="settleBet">—</b></div>
+    <div class="srow"><span>牌技分</span><b id="settleTech">—</b></div>
+    <div class="srow"><span>本局实际出牌分</span><b id="settleRaw">—</b></div>
+    <div class="srow big"><span>积分变化</span><b id="settleSum">—</b></div>
+    <div class="srow"><span>余额</span><b id="settleBal">—</b></div>
+    <button id="settleOk">知道了</button>
+  </div>
+</div>
+<div id="ptFloat" class="hide"></div>
 <div id="specModal" class="hide">
   <div class="box">
     <div class="sb-top"><b id="specTitle">—</b><button id="specClose">关闭</button></div>
@@ -341,7 +400,7 @@ body.dealing #hand{opacity:0}
     <p class="tip" id="specTip">旁观别人的牌局，你自己的座位不受影响</p>
   </div>
 </div>
-<div id="ver">doudizhu · V.HALL-20261209</div>
+<div id="ver">doudizhu · V.HALL-20261210</div>
 <div class="toast" id="toast"></div>
 <div id="dealLayer"></div>
 <div id="winBanner"><div class="t"></div><div class="s"></div></div>
@@ -1010,6 +1069,7 @@ function onClientMsg(d){
     if(d.last) G.last={seat:d.last.seat,p:d.last.p,cards:(d.last.cards||[]).map(c=>({r:c.r,id:-1}))};
     G.sel.clear(); render(); return;
   }
+  if(d.t==='betRound'){ askBetRemote(); return; }
   if(d.t==='left'){ if(G){ G.waitLeft=d.left; renderCountdown(); } return; }
   if(d.t==='chat'){ showBubble(d.seat,d.text,d.big); logChat(d.seat,d.text,d.big?'emoji':'say'); return; }
   if(d.t==='wantHands'){
@@ -1039,6 +1099,7 @@ function applyState(d){
   G.bottomShown=!!(d.bottom&&d.bottom.length);
   G.waitingSeat=d.waiting; G.waitKind=d.waitKind;
   G.waitLeft=d.waitLeft||0; G.canRob=!!d.canRob;
+  if(d.score) G.score=d.score;
   if(typeof d.playSeq==='number') G.playSeq=d.playSeq;
   if(d.deal) G.dealId=d.deal;
   if(d.spring!==undefined) G.spring=d.spring||'';
@@ -1046,7 +1107,7 @@ function applyState(d){
   const wasOver=!!G._wasOver;
   render();
   G._wasOver=G.over;
-  if(G.over && !wasOver) playWinFX();
+  if(G.over && !wasOver){ playWinFX(); settleBet(); }
 }
 function makeGame(seats){
   const deck=shuffle(newDeck());
@@ -1055,7 +1116,7 @@ function makeGame(seats){
       waitLeft:0, canRob:false, tick:null,
       mySeat:Math.max(0,seats.findIndex(s=>s.id===meId)), bottomShown:false, note:'发牌中', sel:new Set(),
       waitingSeat:-1, waitKind:'', waitLeft:0, canRob:false, playSeq:0, dealId:Date.now()+Math.random(), playCount:[0,0,0],
-      spring:'', _loop:false, _resuming:false };
+      spring:'', _loop:false, _resuming:false, score:[0,0,0], _settled:false };
   for(let i=0;i<51;i++) G.hands[i%3].push(deck[i]);
   G.bottom=deck.slice(51);
   G.hands.forEach(h=>h.sort(byRank));
@@ -1069,6 +1130,7 @@ async function newDeal(seats){
   localResolve=null; NET.remote=null; clearTimeout(NET.remoteTimer);
   lastPlaySig='-1'; lastHandLen=0;
   const b=$('#winBanner'); if(b) b.classList.remove('on');
+  $('#settle').classList.add('hide');
   makeGame(seats);
   render(); sync();
   let landlord=-1, firstCaller=-1;
@@ -1212,7 +1274,11 @@ function applyPlay(seat,cards,p){
   G.last={seat,cards:[...cards],p};
   G.passes=0; G.playSeq++;
   G.playCount[seat]=(G.playCount[seat]||0)+1;
-  G.note=`${seatName(seat)} 出 ${describe(p)}`;
+  const gained=handScore(p,cards);
+  if(!G.score) G.score=[0,0,0];
+  G.score[seat]=(G.score[seat]||0)+gained;
+  if(seat===G.mySeat && !MY.spec) showPt(gained);
+  G.note=`${seatName(seat)} 出 ${describe(p)}（+${gained}）`;
   if(G.counts[seat]===0){ finish(seat); return; }
   G.turn=(seat+1)%3;
   sync();
@@ -1234,7 +1300,7 @@ function finish(seat){
   else if(!win && (G.playCount[G.landlord]||0)<=1) G.spring='反春天';
   G.note = G.spring ? `${G.result} · ${G.spring}` : G.result;
   G.waitingSeat=-1;
-  sync(); playWinFX();
+  sync(); playWinFX(); settleBet();
 }
 function seatGone(id){
   if(!G||!G.seats) return;
@@ -1259,7 +1325,7 @@ function pubState(){
   return { t:'state', started:true,
     seats:G.seats.map((s,i)=>({name:s.name,ai:!!s.ai,id:s.id,count:G.counts[i],landlord:G.landlord===i})),
     turn:G.turn, phase:G.phase, over:G.over, note:G.note, result:G.result,
-    waiting:G.waitingSeat, waitKind:G.waitKind, waitLeft:G.waitLeft||0, canRob:!!G.canRob,
+    waiting:G.waitingSeat, waitKind:G.waitKind, waitLeft:G.waitLeft||0, canRob:!!G.canRob, score:G.score||[0,0,0],
     last:G.last?{seat:G.last.seat,p:G.last.p,cards:(G.last.cards||[]).map(c=>({r:c.r}))}:null,
     bottom:G.bottomShown?G.bottom.map(c=>({r:c.r})):[],
     playSeq:G.playSeq, deal:G.dealId, spring:G.spring };
@@ -1394,7 +1460,13 @@ function render(){
   $('#againBtn').classList.toggle('hide', !(G.over && MY.host && !MY.spec));
   if(G.dealId && G.dealId!==lastDealId){ lastDealId=G.dealId; if(!G.over) playDealAnim(); }
   renderFoes(); renderHand(); renderPlayed(); renderBottom(); renderActs();
-  renderTurnCue(); renderCountdown(); queueLive();
+  renderTurnCue(); renderCountdown(); renderWallet();
+  if(whoEl){
+    const mySc=(G.score&&G.mySeat>=0)?(G.score[G.mySeat]||0):0;
+    whoEl.textContent = G.landlord<0 ? '—'
+      : `${G.mySeat===G.landlord?'地主':'农民'} · 牌技 ${mySc}`;
+  }
+  queueLive();
   $('#phase').textContent = G.over?'已结束':(G.phase==='bid'?(G.canRob?'抢地主':'叫地主'):`${seatName(G.turn)} 出牌`);
   const me=G.mySeat;
   if(MY.spec){ tipEl.textContent='观战中 · '+(G.over?(G.result||'本局结束'):(G.note||'')); return; }
@@ -1409,7 +1481,9 @@ function renderFoes(){
     el.classList.toggle('turn', !G.over && G.phase!=='bid' && G.turn===s);
     el.querySelector('.who').textContent=seatName(s);
     el.querySelector('.cnt').textContent=`${G.counts[s]} 张`;
-    el.querySelector('.role').textContent = G.landlord===s?'地主':(G.landlord>=0?'农民':'');
+    const rl = G.landlord===s?'地主':(G.landlord>=0?'农民':'');
+    const pt = (G.score&&typeof G.score[s]==='number')?` · 牌技 ${G.score[s]}`:'';
+    el.querySelector('.role').textContent = rl+pt;
   });
 }
 function renderHand(){
@@ -1614,6 +1688,160 @@ function playWinFX(){
   setTimeout(()=>b.classList.remove('on'),3400);
 }
 
+/* ================= 积分系统（赌注 + 单牌赋分） =================
+   1) 赌注：发牌前押「我赢 / 我输」，猜中按赔率拿分、猜错按注扣分；
+   2) 牌技分：每出一手牌按牌型算分（组合有加成，单出扣分），局末折算进积分；
+   3) 积分存在本机浏览器里，联机时各算各的。
+*/
+const W_KEY='ddz_wallet_v1';        // 积分存档
+const BET_START=1000;               // 第一次进来送多少分
+const BET_MAX=200;                  // 单局最多押多少
+const BET_STEPS=[0,10,20,50,100,200];
+/* 赔率：地主赢面大，押赢赔得少；押输反过来赔得多 */
+const ODDS={ landlord:{win:0.9, lose:2.0}, farmer:{win:1.1, lose:2.4} };
+let BET={dir:'win', amt:20, armed:false};  // 本局押的方向、注额；armed=本人真的确认过下注
+
+function walletGet(){
+  try{ const o=JSON.parse(localStorage.getItem(W_KEY)||'null'); if(o&&typeof o.bal==='number') return o; }catch(e){}
+  return {bal:BET_START};
+}
+function walletSet(w){ try{ localStorage.setItem(W_KEY,JSON.stringify(w)); }catch(e){} }
+function walletAdd(d){
+  const w=walletGet(); w.bal=Math.max(0,Math.round(w.bal+d)); walletSet(w); renderWallet(); return w.bal;
+}
+
+/* 单牌点值：3~10 就是面值，J/Q/K/A = 11~14，2 当 16，小王 18，大王 22 */
+function cardPt(r){ if(r>=17) return 22; if(r===16) return 18; if(r===15) return 16; return r; }
+function cardsPt(cs){ return cs.reduce((a,c)=>a+cardPt(c.r),0); }
+/* 三张以上叠在一起的算「主牌」，其余是「附带牌」——带牌只按半价计 */
+function mainPt(cs){
+  const c=counts(cs);
+  return cardsPt(cs.filter(x=>(c[x.r]||0)>=3));
+}
+/* 一手牌得分：进了组合有加成，单出要扣分 */
+function handScore(p,cards){
+  if(!p||!cards.length) return 0;
+  const n=cards.length, tot=cardsPt(cards), ms=mainPt(cards), rest=tot-ms;
+  let v=tot;
+  switch(p.type){
+    case 'single':  v=cardPt(p.main)-3; break;            // 单出扣成，小单张甚至扣到 0 以下
+    case 'pair':    v=tot+4; break;                       // 对子：额外 +4
+    case 'trio':    v=tot+8; break;                       // 三张：额外 +8
+    case 'trio1':
+    case 'trio2':   v=ms+rest*0.5+8; break;
+    case 'four2':
+    case 'four2p':  v=ms+rest*0.5+20; break;
+    case 'straight':v=tot+3*n; break;                     // 顺子：每张再加 3
+    case 'pchain':  v=tot+4*(n/2); break;                 // 连对：每对再加 4
+    case 'plane':   v=tot+8*(n/3); break;                 // 飞机：每组三张再加 8
+    case 'plane1':  v=ms+rest*0.5+8*(n/4); break;
+    case 'plane2':  v=ms+rest*0.5+8*(n/5); break;
+    case 'bomb':    v=tot+30; break;                      // 炸弹最值钱
+    case 'rocket':  v=tot+40; break;                      // 王炸：18+22+40 = 80
+  }
+  return Math.round(v);
+}
+
+/* ---- 顶部积分条 ---- */
+function renderWallet(){
+  const el=$('#walletTag'); if(!el) return;
+  el.textContent = `积分 ${walletGet().bal}`;
+}
+
+/* ---- 下注面板 ---- */
+function paintBet(){
+  const w=walletGet();
+  $('#betBal').textContent='积分 '+w.bal;
+  $('#betWin').classList.toggle('on', BET.dir==='win');
+  $('#betLose').classList.toggle('on', BET.dir==='lose');
+  $('#betLose').classList.toggle('neg', BET.dir==='lose');
+  const box=$('#betAmts');
+  box.innerHTML=BET_STEPS.map(v=>
+    `<button data-v="${v}" class="${v===BET.amt?'on':''}" ${v>w.bal?'disabled':''}>${v===0?'不押':v}</button>`).join('');
+  box.querySelectorAll('button').forEach(b=>{ b.onclick=()=>{ BET.amt=+b.dataset.v; paintBet(); }; });
+  $('#betOdds').textContent = BET.amt===0
+    ? '本局不押注，只结算牌技分。'
+    : `押「${BET.dir==='win'?'我赢':'我输'}」${BET.amt} 分 · 中了大约 +${Math.round(BET.amt*(BET.dir==='win'?1:2.2))}，没中 −${BET.amt}。地主和农民的赔率略有差别，按最终身份算。`;
+}
+function openBet(){
+  return new Promise(res=>{
+    let w=walletGet();
+    if(w.bal<10){ w=walletAdd(100-w.bal); toast('积分见底，送你 100 分'); }   // 破产救济
+
+    BET.amt=Math.max(0,Math.min(BET.amt,BET_MAX,w.bal));
+    paintBet();
+    $('#betModal').classList.remove('hide');
+    $('#betWin').onclick=()=>{ BET.dir='win'; paintBet(); };
+    $('#betLose').onclick=()=>{ BET.dir='lose'; paintBet(); };
+    $('#betGo').onclick=()=>{ BET.armed=true; $('#betModal').classList.add('hide'); res(); };
+  });
+}
+async function startWithBet(seats){
+  await openBet();
+  broadcast({t:'betRound'});   // 顺带通知房间里其他人：本局可以下注了
+  newDeal(seats);
+}
+/* 别人开的下注窗口：8 秒内不确认就按不押算，免得挡住牌桌 */
+function askBetRemote(){
+  if(MY.spec || !$('#betModal').classList.contains('hide')) return;
+  openBet();
+  clearTimeout(askBetRemote._t);
+  askBetRemote._t=setTimeout(()=>$('#betModal').classList.add('hide'),8000);
+}
+
+/* ---- 结算 ---- */
+function didWin(){
+  const landlordWin=/地主胜/.test(G.result||'');
+  return G.mySeat===G.landlord ? landlordWin : !landlordWin;
+}
+function settleBet(){
+  if(!G || G._settled || MY.spec || G.mySeat<0) return;
+  G._settled=true;
+  const me=G.mySeat, amt=BET.armed?(BET.amt|0):0, isL=(me===G.landlord), win=didWin();
+  const hit = amt>0 ? (BET.dir==='win' ? win : !win) : false;
+  const o=ODDS[isL?'landlord':'farmer'];
+  let bet=0;
+  if(amt>0) bet = BET.dir==='win' ? (win? amt*o.win : -amt) : (win? -amt : amt*o.lose);
+  bet=Math.round(bet);
+  const raw=G.score? (G.score[me]||0) : 0;
+  const tech=Math.max(0,Math.min(30,Math.round(raw/10)));   // 牌技分折算，最多 30
+  const total=bet+tech;
+  const bal=walletAdd(total);
+  showSettle({bet,tech,total,bal,raw,win,hit,amt});
+}
+function showSettle(d){
+  const t=$('#settleTitle'); if(!t) return;
+  t.textContent=(d.win?'这局你赢了':'这局没赢')
+    + (d.amt?` · 押「${BET.dir==='win'?'我赢':'我输'}」${d.amt} ${d.hit?'中了':'没中'}`:' · 没押注');
+  $('#settleBet').textContent=(d.bet>0?'+':'')+d.bet;
+  $('#settleTech').textContent='+'+d.tech;
+  $('#settleRaw').textContent=d.raw+' 分';
+  const sum=$('#settleSum');
+  sum.textContent=(d.total>0?'+':'')+d.total;
+  sum.className=d.total>=0?'up':'down';
+  $('#settleBal').textContent=d.bal;
+  $('#settle').classList.remove('hide');
+}
+
+/* ---- 出牌飘分 ---- */
+function showPt(gain){
+  const el=$('#ptFloat'); if(!el) return;
+  const tb=document.querySelector('.table');
+  const r=tb?tb.getBoundingClientRect():{left:innerWidth/2-40,top:innerHeight/2,width:80,height:0};
+  el.textContent=(gain>0?'+':'')+gain;
+  el.classList.toggle('neg', gain<0);
+  el.classList.remove('hide');
+  el.style.left=(r.left+r.width/2-12)+'px';
+  el.style.top=(r.top+r.height/2-10)+'px';
+  el.getAnimations().forEach(a=>a.cancel());
+  el.animate([{transform:'translateY(8px) scale(.9)',opacity:0},
+              {transform:'translateY(-2px) scale(1)',opacity:1},
+              {transform:'translateY(-34px) scale(1)',opacity:0}],
+             {duration:1200,easing:'ease-out'});
+  clearTimeout(showPt._t);
+  showPt._t=setTimeout(()=>el.classList.add('hide'),1200);
+}
+
 /* ================= 表情 / 快捷语 ================= */
 const EMOJIS=['😀','😂','😅','😭','😡','👏','👍','🤔'];
 const PHRASES=['快点吧','打得好','要不起','我牌太差','小心点','炸它！','再来一局','别催啦'];
@@ -1756,7 +1984,7 @@ function hostStart(){
   if(!MY.host || !HALL.state) return;
   if(MY.spec) return;
   hallSend({t:'started',started:true});
-  newDeal(buildSeats());
+  startWithBet(buildSeats());
 }
 
 /* ================= 启动 ================= */
@@ -1782,7 +2010,9 @@ function loadPeerLib(){
   $('#refreshBtn').onclick=()=>hallSend({t:'list'});
   $('#startBtn').onclick=hostStart;
   $('#readyBtn').onclick=()=>toast('已经在等了，等人齐房主就开');
-  $('#againBtn').onclick=()=>{ if(G && MY.host && !MY.spec) newDeal(G.seats); };
+  $('#againBtn').onclick=()=>{ if(G && MY.host && !MY.spec) startWithBet(G.seats); };
+  $('#settleOk').onclick=()=>$('#settle').classList.add('hide');
+  renderWallet();
   $('#leaveBtn').onclick=()=>{ if(confirm('离开当前房间？')) leaveRoom(); };
   initChatUI();
   renderHall();
