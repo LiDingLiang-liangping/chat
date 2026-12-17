@@ -400,7 +400,7 @@ body.dealing #hand{opacity:0}
     <p class="tip" id="specTip">旁观别人的牌局，你自己的座位不受影响</p>
   </div>
 </div>
-<div id="ver">doudizhu · V.HALL-20261210</div>
+<div id="ver">doudizhu · V.FIX-20261217</div>
 <div class="toast" id="toast"></div>
 <div id="dealLayer"></div>
 <div id="winBanner"><div class="t"></div><div class="s"></div></div>
@@ -562,7 +562,7 @@ function findBeat(hand,last){
 /* ================= 全局状态 ================= */
 let G=null, localResolve=null;
 let mePeer=null, meId=null, meReady=null, myName='';
-const MY={seat:-1, spec:false, room:''};
+const MY={seat:-1, spec:false, room:'', ignoredRoom:''};   // ignoredRoom：刚离开的房，迟到的房间状态别再把人拉回去
 const NET={room:'',isHost:false,roomPeer:null,hostConn:null,hostKey:'',conns:new Map(),specs:new Set(),
   remote:null,remoteTimer:0,seen:new Map(),gen:0,genTries:0};
 const HALL={isServer:false,conn:null,serverPeer:null,conns:new Map(),names:new Map(),cur:new Map(),
@@ -688,6 +688,7 @@ setInterval(()=>{
 /* 收到自己所在房间的最新状态 —— 房主判定和继任都在这里发生 */
 function applyRoomState(room){
   if(!room) return;
+  if(MY.ignoredRoom && room.code===MY.ignoredRoom) return;   // 已经离开这间了，忽略还在路上的推送
   if(room.code!==NET.room){ NET.gen=room.gen||0; NET.genScan=0; NET.genTries=0; }
   room.gen=Math.max(room.gen||0, NET.gen||0);   // 代数只增不减
   HALL.state=room; NET.room=room.code; MY.room=room.code; NET.gen=room.gen;
@@ -716,7 +717,7 @@ function tryBecomeHall(){
     HALL.becoming=false; HALL.isServer=true; HALL.serverPeer=p;
     if(HALL.conn){ try{HALL.conn.close();}catch(e){} HALL.conn=null; }
     startHallServer(p);
-    toast('你已经是大厅服务器');
+    toast('你来得最早，先帮大家看管大厅');
     setTimeout(hallReady,120);
   });
   p.on('error',()=>{
@@ -1946,6 +1947,7 @@ btnHint.onclick=hint;
 /* ================= 建房 / 进房 / 离开 ================= */
 function enterRoom(code,asSpec){
   code=normCode(code);
+  MY.ignoredRoom='';
   if(!code){ toast('先填个房间名'); return; }
   myName=($('#nick').value||'').trim();
   HALL.pendingRoom=code;
@@ -1957,6 +1959,7 @@ function createRoom(){
   enterRoom(code,false);
 }
 function leaveRoom(){
+  MY.ignoredRoom=MY.room||NET.room||'';   // 先记下来，免得刚退出又被房间状态拉回去
   hallSend({t:'leave'});
   if(NET.hostConn){ try{NET.hostConn.close();}catch(e){} NET.hostConn=null; }
   stepDown();
